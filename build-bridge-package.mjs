@@ -2,7 +2,6 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { deflateRawSync } from 'node:zlib';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getLanIPv4List } from './tls-cert.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const srcDir = resolve(root, 'chrome-bridge');
@@ -21,10 +20,8 @@ const FILES = [
   'icon.png'
 ];
 
-const lanIps = getLanIPv4List();
-const lanHint = lanIps.length
-  ? lanIps.map((ip) => `  - HTTPS (마이크 음성 가능): https://${ip}:10000\n  - HTTP  (일반 접속)     : http://${ip}:10000`).join('\n')
-  : '  - 이 PC 접속: http://localhost:10000';
+const publicUrl = (process.env.RENDER_EXTERNAL_URL || 'https://momo-3d-avatar.onrender.com').replace(/\/+$/, '');
+const lanHint = `  - 공개 웹 서비스 (HTTPS · 마이크 지원): ${publicUrl}`;
 
 const readmeTxt = `Momo Web AI Bridge v${ver} — 독립 크롬 확장 패키지 설치 방법
 ====================================================================
@@ -32,7 +29,7 @@ const readmeTxt = `Momo Web AI Bridge v${ver} — 독립 크롬 확장 패키지
 1. 이 ZIP 파일의 압축을 아무 폴더에나 풀어 주세요.
    (압축을 푼 폴더 안에 manifest.json 파일이 바로 들어 있습니다.)
 
-2. 크롬(또는 엣지) 주소창에 아래 주소를 입력해 이동하세요:
+2. 크롬(또는 엣지·Brave) 주소창에 아래 주소를 입력해 이동하세요:
    chrome://extensions
 
 3. 오른쪽 위의 [개발자 모드] 스위치를 켜 주세요.
@@ -41,18 +38,16 @@ const readmeTxt = `Momo Web AI Bridge v${ver} — 독립 크롬 확장 패키지
    압축을 푼 폴더(momo-web-ai-bridge)를 선택하면 설치 완료!
 
 5. 모모 웹 서비스 연결 방법:
-   - 호스트 PC가 켜져 있으면 브라우저에서 모모 웹 페이지를 열어 주세요:
+   - 브라우저에서 모모 웹 페이지를 열어 주세요:
 ${lanHint}
-     (다른 PC에서 https:// 주소로 처음 접속할 때 보안 경고가 뜨면
-      [고급] -> [안전하지 않음으로 이동]을 1회 눌러 주세요.)
    - 크롬 오른쪽 위 퍼즐(확장) 아이콘에서 [Momo Web AI Bridge]를 열면
-     열려 있는 모모 웹 주소가 자동으로 감지되어 연결됩니다.
-   - 연동할 웹 AI 탭(Gemini, DeepSeek, Kimi, ChatGPT, Claude 등)을 고르고
+     공개 웹 주소가 기본 설정·자동 감지되어 바로 연결됩니다.
+   - 연동할 웹 AI 탭(DeepSeek, Gemini, Kimi, ChatGPT, Claude 등)을 고르고
      [선택한 탭 연결 + 아바타 규칙 넣기] 버튼을 누르면 바로 대화할 수 있어요!
 
-6. 여러 PC에서 동시에 쓸 때:
-   - 모모 웹 메뉴의 [웹 서비스 주소 · 크롬 확장 다운로드]와 확장 팝업의
-     [방 코드] 칸에 같은 단어(예: desk2)를 넣으면 대화가 섞이지 않습니다.
+6. 여러 사람/PC에서 동시에 쓸 때:
+   - 모모 웹 상단의 [크롬 확장 받기] 창과 확장 팝업의
+     [방 코드] 칸에 같은 단어(예: myroom)를 넣으면 대화가 섞이지 않습니다.
 `;
 
 // 1. Create clean unpacked standalone folder

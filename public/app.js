@@ -370,6 +370,7 @@ async function copyWebPrompt(){
  }
 }
 $('copyPromptBtn').onclick=copyWebPrompt;
+$('downloadBridgeBtn').onclick=()=>bridgeHelpDialog();
 
 function syncKeyPill(){
  // API keys are managed cleanly inside the pulldown menu (optional)
@@ -941,24 +942,25 @@ async function bridgeHelpDialog(){
  const infoBox=el('div','card');
  infoBox.append(hint('웹 서비스 접속 주소 확인 중…'));
  const roomInput=el('input','field');
- roomInput.placeholder='방 코드 (비워두면 기본 방 · 여러 PC 동시 사용 시 구분)';
+ roomInput.placeholder='방 코드 (비워두면 기본 방 · 여러 사람/PC 동시 사용 시 구분)';
  roomInput.value=bridgeRoom==='default'?'':bridgeRoom;
+ const dlBtn=btn('크롬 확장 패키지 다운로드 (.zip)',()=>{
+  const a=document.createElement('a');
+  a.href='/download/momo-web-ai-bridge.zip';
+  a.download='momo-web-ai-bridge-v1.2.1.zip';
+  a.click();
+  note('크롬 확장 패키지(.zip) 다운로드를 시작했어요!');
+ },'primary','Download');
  const roomRow=el('div','toolrow');
  roomRow.append(
+  dlBtn,
   btn('방 코드 적용',()=>{
    const next=roomInput.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24)||'default';
    bridgeRoom=next;
    store.set('bridgeRoom',next==='default'?'':next);
    connectLocalBridge();
    note(next==='default'?'기본 방으로 연결했어요.':'방 코드 "'+next+'"(으)로 연결했어요. 크롬 확장 팝업에도 같은 방 코드를 입력해 주세요.');
-  },'minor','Check'),
-  btn('크롬 확장 패키지 다운로드 (.zip)',()=>{
-   const a=document.createElement('a');
-   a.href='/download/momo-web-ai-bridge.zip';
-   a.download='momo-web-ai-bridge-v1.2.0.zip';
-   a.click();
-   note('독립 크롬 확장 패키지(.zip) 다운로드를 시작했어요!');
-  },'primary','Download')
+  },'minor','Check')
  );
  const pre=el('pre','',WEB_AI_BRIDGE_PROMPT);
  const row=el('div','toolrow');
@@ -967,24 +969,27 @@ async function bridgeHelpDialog(){
   btn('손 흔들기 테스트',()=>{window.MomoAI.applyBridge({source:'테스트',text:'브릿지 동작 확인 완료!',command:{expression:'happy',actions:['handWave']}});close()},'minor','Play')
  );
  wrap.append(
-  heading('1단계 · 다른 PC / 모바일 접속 주소 (이 PC 웹 서비스)'),
+  heading('1단계 · 크롬 확장 다운로드 & 1분 설치'),
+  hint('① 아래 버튼으로 ZIP 다운로드 → 압축 풀기 ② 크롬/Brave 주소창에 chrome://extensions 입력 → 오른쪽 위 [개발자 모드] 켜기 ③ [압축해제된 확장 프로그램 로드]에서 압축 푼 폴더 선택 ④ 확장 팝업에서 웹 AI 탭(DeepSeek·Gemini·ChatGPT·Kimi 등) 연결!'),
+  roomRow,
+  heading('2단계 · 웹 서비스 주소 & 방 코드 (다른 사람과 대화 분리)'),
   infoBox,
-  heading('2단계 · 독립 크롬 확장 패키지 설치 & 방 코드 (선택)'),
-  hint('다른 PC에서 아래 버튼으로 크롬 확장 ZIP을 받아 압축을 푼 뒤, chrome://extensions → 개발자 모드 켜기 → "압축해제된 확장 프로그램 로드"로 폴더를 선택하면 바로 연결됩니다.'),
-  roomInput,roomRow,
+  roomInput,
   heading('3단계 · 웹 AI 채팅창 규칙 프롬프트'),
   pre,row
  );
- dialog('웹 서비스 · 크롬 확장 브릿지',wrap);
+ dialog('크롬 확장 다운로드 · 웹 AI 연동',wrap);
  try{
   const h=await fetch('/healthz?room='+encodeURIComponent(bridgeRoom)).then(r=>r.json());
   infoBox.replaceChildren();
   const suffix=bridgeRoom&&bridgeRoom!=='default'?('/?room='+encodeURIComponent(bridgeRoom)):'';
-  const urls=[
-   ['이 PC 주소',location.origin+suffix],
-   ...(h.lanUrls||[]).map(u=>['다른 PC / 모바일 (HTTPS · 마이크 가능)',u+suffix]),
-   ...(h.httpLanUrls||[]).map(u=>['같은 네트워크 일반 접속 (HTTP)',u+suffix])
-  ];
+  const urls=h.isPublicWeb
+   ?[['공개 웹 서비스 주소 (HTTPS · 마이크 지원)',(h.publicUrl||location.origin)+suffix]]
+   :[
+     ['현재 접속 주소',location.origin+suffix],
+     ...(h.lanUrls||[]).map(u=>['다른 PC / 모바일 (HTTPS · 마이크 가능)',u+suffix]),
+     ...(h.httpLanUrls||[]).map(u=>['같은 네트워크 일반 접속 (HTTP)',u+suffix])
+    ];
   for(const [label,u] of urls){
    const line=el('div','line');
    const txt=el('span','',label+': '+u);

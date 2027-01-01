@@ -28,12 +28,15 @@ const MOMO_PROMPT = [
 
 const $ = (id) => document.getElementById(id);
 
+const DEFAULT_SERVER = 'https://momo-3d-avatar.onrender.com';
+
 function isMomoTab(url, serverUrl, title = '') {
   try {
     const u = new URL(url);
-    const s = new URL(serverUrl || 'http://127.0.0.1:10000');
+    const s = new URL(serverUrl || DEFAULT_SERVER);
     if (u.origin === s.origin) return true;
     if (/momo\s*[·|]\s*ai|momo\s*아바타/i.test(String(title || ''))) return true;
+    if (/momo-3d-avatar\.onrender\.com/i.test(u.hostname)) return true;
     const localHosts = new Set(['localhost', '127.0.0.1']);
     return localHosts.has(u.hostname) && localHosts.has(s.hostname) && (u.port || '80') === (s.port || '80');
   } catch {
@@ -84,6 +87,23 @@ function ping(allowAutoDetect = false) {
   $('status').classList.remove('on');
   chrome.runtime.sendMessage({ type: 'MOMO_PING' }, (res) => {
     if (res?.ok) {
+      if (allowAutoDetect && (res.bridgeClients ?? 0) === 0) {
+        chrome.runtime.sendMessage({ type: 'MOMO_DETECT_SERVER' }, (det) => {
+          if (det?.ok && det.serverUrl && det.serverUrl !== res.serverUrl) {
+            $('serverUrl').value = det.serverUrl;
+            if (det.room) $('roomInput').value = det.room;
+            chrome.storage.local.set({ serverUrl: det.serverUrl, room: det.room || '' }, () => {
+              $('log').textContent = '열린 모모 웹 주소를 자동 연결했어요: ' + det.serverUrl;
+              loadTabs(det.serverUrl, null);
+              ping(false);
+            });
+            return;
+          }
+          $('status').textContent = `모모 ${res.bridgeClients ?? 0} · AI탭 ${res.webTabs ?? 0}`;
+          $('status').classList.add('on');
+        });
+        return;
+      }
       $('status').textContent = `모모 ${res.bridgeClients ?? 0} · AI탭 ${res.webTabs ?? 0}`;
       $('status').classList.add('on');
     } else if (allowAutoDetect) {
@@ -107,7 +127,7 @@ function ping(allowAutoDetect = false) {
 }
 
 chrome.storage.local.get({
-  serverUrl: 'http://127.0.0.1:10000',
+  serverUrl: DEFAULT_SERVER,
   room: '',
   enabled: true,
   avatarOnly: false,
@@ -138,7 +158,7 @@ $('avatarOnly').onchange = () => {
 };
 
 $('saveUrl').onclick = () => {
-  const url = $('serverUrl').value.trim().replace(/\/+$/, '') || 'http://127.0.0.1:10000';
+  const url = $('serverUrl').value.trim().replace(/\/+$/, '') || DEFAULT_SERVER;
   const room = $('roomInput').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24);
   $('serverUrl').value = url;
   $('roomInput').value = room;

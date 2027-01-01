@@ -26,6 +26,8 @@ header{display:flex;align-items:center;justify-content:space-between;padding:0 v
 #keyPill.ready{border-color:#bde8d5;background:#f3fcf7;color:#147d56}
 #keyPill.ready svg{color:var(--live)}
 #compactBtn.active{background:#eae5ff;color:#6546d9}
+#downloadBridgeBtn{border-color:#d5c8fb;background:#f5f1ff;color:#583bc9;font-weight:650}
+#downloadBridgeBtn:hover{background:#ebe3ff;color:#4a2ec0}
 .round{width:38px;height:38px;padding:0;border-radius:50%;color:#575b6d;flex:none}
 .tools .round:hover{background:#ececf5}
 
@@ -196,4 +198,8 @@ dialog::backdrop{background:#211e3457;backdrop-filter:blur(5px)}
  #starters{padding:4px 12px 0}#starters p{display:none}#starters button{font-size:12px;padding:6px 10px}
  .entry{min-height:46px;padding:5px 7px 5px 13px}.entry .round{width:34px;height:34px}
  #content{padding:16px}
+}
+@media(max-width:600px){
+ #copyPromptBtn span,#downloadBridgeBtn span{display:none}
+ #copyPromptBtn,#downloadBridgeBtn{padding:7px 9px}
 }

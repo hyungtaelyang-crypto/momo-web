@@ -61,15 +61,15 @@
   </div>
 
   <div class="card">
-    <label for="serverUrl">모모 웹 서비스 주소 (로컬 · LAN · 외부 웹)</label>
-    <input type="text" id="serverUrl" value="http://127.0.0.1:10000" placeholder="https://192.168.0.27:10000 또는 http://127.0.0.1:10000">
-    <label for="roomInput">방 코드 (선택 · 여러 PC 동시 사용 시 구분)</label>
-    <input type="text" id="roomInput" value="" placeholder="비워두면 기본 방 (예: desk2)">
+    <label for="serverUrl">모모 웹 서비스 주소</label>
+    <input type="text" id="serverUrl" value="https://momo-3d-avatar.onrender.com" placeholder="https://momo-3d-avatar.onrender.com">
+    <label for="roomInput">방 코드 (선택 · 여러 사람/PC 동시 사용 시 구분)</label>
+    <input type="text" id="roomInput" value="" placeholder="비워두면 기본 방 (예: myroom)">
     <div class="btnRow">
       <button id="detectUrl" class="minor">🔍 열린 모모 자동 감지</button>
       <button id="saveUrl" class="primary">저장 · 연결 확인</button>
     </div>
-    <p class="hint">다른 PC에서 모모 웹을 열어두고 [자동 감지]를 누르면 주소가 바로 채워집니다. HTTPS 경고창이 뜨면 모모 탭에서 1회 "고급 → 이동"을 눌러 주세요.</p>
+    <p class="hint">모모 웹 페이지를 열어두고 [자동 감지]를 누르면 주소와 방 코드가 바로 채워집니다.</p>
   </div>
 
   <div id="log">아직 수신된 명령이 없어요.</div>

@@ -1,4 +1,4 @@
-const DEFAULT_SERVER = 'http://127.0.0.1:10000';
+const DEFAULT_SERVER = 'https://momo-3d-avatar.onrender.com';
 
 function normRoom(raw) {
   return String(raw || 'default').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'default';
@@ -195,14 +195,33 @@ function kickBgOutboxLoop(reset = false) {
   startBgScanLoop();
 }
 
-chrome.runtime.onStartup.addListener(() => kickBgOutboxLoop(false));
-chrome.runtime.onInstalled.addListener(() => kickBgOutboxLoop(false));
+async function migrateLegacyLocalServer() {
+  try {
+    const data = await chrome.storage.local.get({ serverUrl: '' });
+    const cur = String(data.serverUrl || '').replace(/\/+$/, '');
+    if (!cur || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(cur)) {
+      let localUp = false;
+      if (cur) {
+        try {
+          const r = await fetch(`${cur}/healthz`, { cache: 'no-store', signal: AbortSignal.timeout(1200) });
+          localUp = r.ok;
+        } catch {}
+      }
+      if (!localUp) {
+        await chrome.storage.local.set({ serverUrl: DEFAULT_SERVER });
+      }
+    }
+  } catch {}
+}
+
+chrome.runtime.onStartup.addListener(() => { migrateLegacyLocalServer().finally(() => kickBgOutboxLoop(false)); });
+chrome.runtime.onInstalled.addListener(() => { migrateLegacyLocalServer().finally(() => kickBgOutboxLoop(true)); });
 chrome.storage.onChanged.addListener((ch) => {
   if (ch.boundTabId || ch.enabled || ch.avatarOnly || ch.serverUrl || ch.room) {
     kickBgOutboxLoop(!!(ch.serverUrl || ch.room));
   }
 });
-kickBgOutboxLoop(false);
+migrateLegacyLocalServer().finally(() => kickBgOutboxLoop(false));
 
 // Automatically re-inject content.js when a bound tab/origin reloads
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
@@ -298,7 +317,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           if (!isWebUrl(t.url)) continue;
           const title = String(t.title || '');
           const u = new URL(t.url);
-          if (/momo\s*[·|]\s*ai|momo\s*아바타/i.test(title) || u.port === '10000' || u.port === '10443') {
+          if (/momo\s*[·|]\s*ai|momo\s*아바타/i.test(title) || /momo-3d-avatar\.onrender\.com/i.test(u.hostname) || u.port === '10000' || u.port === '10443') {
             candidates.push({ origin: u.origin, room: (u.searchParams.get('room') || '').trim(), title });
           }
         }

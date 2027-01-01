@@ -1,7 +1,7 @@
 import { createServer as createHttpServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import { createServer as createNetServer, connect as netConnect } from 'node:net';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { fork } from 'node:child_process';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -424,7 +424,8 @@ function handleEvents(req, res) {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
-    'Connection': 'keep-alive'
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no'
   });
   res.write(`event: ready\ndata: ${JSON.stringify({ ok: true, room: room.id })}\n\n`);
   room.sseClients.add(res);
@@ -490,7 +491,13 @@ function handleRequest(req, res) {
   }
 
   if (pathname === '/download/momo-web-ai-bridge.zip' || pathname === '/download/momo-bridge.zip') {
-    const zipPath = resolve(root, 'dist', 'momo-web-ai-bridge-v1.2.0.zip');
+    let bridgeVer = '1.2.1';
+    try {
+      const mf = JSON.parse(readFileSync(resolve(root, 'chrome-bridge', 'manifest.json'), 'utf8'));
+      if (mf?.version) bridgeVer = mf.version;
+    } catch {}
+    const zipName = `momo-web-ai-bridge-v${bridgeVer}.zip`;
+    const zipPath = resolve(root, 'dist', zipName);
     if (!existsSync(zipPath)) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
       return res.end('Bridge package not built yet');
@@ -499,7 +506,7 @@ function handleRequest(req, res) {
     res.writeHead(200, {
       'Content-Type': 'application/zip',
       'Content-Length': zst.size,
-      'Content-Disposition': 'attachment; filename="momo-web-ai-bridge-v1.2.0.zip"',
+      'Content-Disposition': `attachment; filename="${zipName}"`,
       'Cache-Control': 'no-cache'
     });
     if (req.method === 'HEAD') return res.end();
@@ -513,12 +520,16 @@ function handleRequest(req, res) {
     setBridgeCors(res);
     const u = new URL(req.url || '/healthz', 'http://localhost');
     const room = getRoom(u.searchParams.get('room'));
-    const lanIps = getLanIPv4List();
+    const isPublicWeb = !!process.env.RENDER;
+    const publicUrl = isPublicWeb ? (process.env.RENDER_EXTERNAL_URL || 'https://momo-3d-avatar.onrender.com').replace(/\/+$/, '') : null;
+    const lanIps = isPublicWeb ? [] : getLanIPv4List();
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(req.method === 'HEAD' ? '' : JSON.stringify({
       ok: true,
       app: 'momo-web',
-      version: '4.3.0',
+      version: '4.3.1',
+      isPublicWeb,
+      publicUrl,
       port,
       httpsPort: enableLocalHttps ? httpsPort : null,
       room: room.id,
