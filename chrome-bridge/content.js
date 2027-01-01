@@ -1,0 +1,937 @@
+(() => {
+  if (window.__MOMO_BRIDGE_LOADED__) return;
+  window.__MOMO_BRIDGE_LOADED__ = true;
+
+  const MOMO_PROMPT = [
+    '지금부터 너는 내 화면의 Momo 3D 아바타와 실시간으로 연결되어 있어.',
+    '대화할 때마다 네가 원하는 표정·전신 동작·커스텀 안무·얼굴 세부조형·헤어·의상·목소리·배경·카메라를 답변 맨 끝에 아래 형식의 한 줄 JSON으로 함께 출력해 줘:',
+    '[MOMO]{"expression":"happy","actions":["handWave"]}[/MOMO]',
+    '',
+    '=== 사용 가능한 모든 아바타 제어 키 (필요한 것만 자유롭게 조합) ===',
+    '1) 표정(28종): expression = neutral, soft, happy, joy, shy, sad, angry, surprised, curious, wink, calm, proud, thinking, worried, afraid, excited, skeptical, tired, sleepy, pout, disgust, focused, whistle, sorry, puff, amused, touched, perplexed / intensity(0~1)',
+    '2) 동작(최대 8개 연속, speed 0.4~2.0, stop:true, dance_music:true/false):',
+    '   - 대화: nod, nodOnce, tilt, shake, bow, greet, listen, explain, think, shrug',
+    '   - 표정연기: wink, winkLeft, smile, laugh, surprise, sigh, bashful, browLeft, browRight, brows, cheeks, pucker, scrunch, yawn, cutePose',
+    '   - 시선: lookLeft, lookRight, lookUp, lookDown, glance, around, blink, doubleBlink, closeEyes, eyeRoll, eyeSweep',
+    '   - 제스처·전신: swayHead, sideStepHand, handWave, hiBoth, explainHands, openArms, raiseRight, raiseLeft, chestHand, thinkPose, shrugHands, cheer, fistPump, fist, fistBoth, kneeBounce, squat, crouch, kickPlayful, jump, jumpCheer, bowDeep',
+    '   - 댄스·연속: stepWalk, stepDance, spin, ballet, talkFlow, happyFlow, thinkFlow, greetFlow, grooveFlow',
+    '   - 스튜디오 커스텀 동작: "눈인사", "리듬 댄스", "웃긴 표정", "가로세로 춤", "가로세로 춤 v2", "한손 가로세로 춤", "태권도 지르기", "박수"',
+    '   - 직접 안무 창작: frames=[{"ms":500,"values":{"headTilt":12,"armRaiseR":60,"elbowR":90,"jumpY":0.25,"bodySpin":180,"hipSway":0.03,"tongue_out":0.8}}], save_motion("동작이름")',
+    '3) 목소리(자연스러운 한국어 신경망 TTS 10종): voice = 여성 F1(차분·또렷), F2(따뜻·밝음), F3(생기·경쾌), F4(부드러움), F5(성숙·지적) / 남성 M1(밝고 친근), M2(차분한 저음), M3(힘·당당), M4(안정·따뜻), M5(젊은 캐주얼) (Aoede, Kore, Leda, Zephyr, Puck, Charon, Fenrir, Orus도 호환) / voice_rate(0.75~1.35), voice_pitch(-0.25~0.25)',
+    '4) 카메라·배경: shot(closeup, portrait, bust, full) / scene(office, studio, beach, softbox, loft, forest, city, plainColor) / camera({"yaw":-85~85,"pitch":-22~36,"zoom":0.45~2.6,"reset":true})',
+    '5) 외모·인물·저장: preset("엘리","지아","하린","하린 로즈","루미","엘리얼굴"), name("이름"), save_as("저장이름"), base(여성: mei,clara,freya,anjali,rosa,ingrid,helen,ellen,ruth / 남성: nico,isaac,tomas,joel,marco,samuel,paul,kenji,walter,frank), face_vibe(soft_cute,chic_sharp,warm_natural,doll_glam,cool_neutral,masculine_sharp)',
+    '6) 얼굴·피부·헤어 세부조형(shape 객체 또는 평면 키, -1~1):',
+    '   - 얼굴형: faceWidth, faceLength, cheeks, cheekbones, jawWidth, chinWidth, chinHeight, chinForward, foreheadHeight, foreheadSlope, masculine, earSize, earAngle',
+    '   - 눈·코·입: eyeSize, eyeSpacing, eyeTilt, browHeight, browRidge, noseLength, noseWidth, noseBridge, noseTip, noseTurn, mouthWidth, upperLip, lowerLip, lipForward',
+    '   - 피부·메이크업: tone, warmth, redness(-1~1) / freckles, blush, lipTint, lipGloss(0~1) / wrinkles, softness, shine, pores(0~1.5)',
+    '   - 헤어 디테일: hair(bob,longwavy,long,medium,sidebob,ponytail,highpony,bun,lowbun,partbun,braids,short,sidepart,slick,fringe,curls,coils,afro,buzz,bald), hair_color(natural,black,brown,chestnut,blond,grey,wine), hairLength(0.5~1.4), hairVolume, hairCurl, hairShine, hairSoftness, hairWind(0~1), eyes(darkbrown,brown,amber,hazel,green,blue,greyblue)',
+    '7) 안경·의상: glasses(none,round,rectangle,square,cateye,browline,aviator,halfrim,rimless), glasses_color(black,tortoise,brown,navy,wine,green,honey,grey,gold,silver,rose,gunmetal,blackmetal), glasses_size(0.88~1.14), glasses_height(-8~3), sunglasses(0~1), lens_color(grey,brown,green,blue,rose) / top(minidress,velvetdress,knitdress,mididress,gown,velvetgown,swimsuit,swimtop,silkblouse,shirt,turtleneck,sweatshirt,hoodie,tee,singlet), top_color(색상명/#HEX), bottom(miniskirt,denimskirt,woolskirt,midiskirt,longskirt,jeans,chinos,shorts,swimshorts), bottom_color, shoes(sneakers,flats,pumps,none), shoe_color',
+    '',
+    '규칙: [MOMO]...[/MOMO]는 반드시 답변 맨 마지막에 한 번만 유효한 큰따옴표 한 줄 JSON으로 적어 줘(문장 중간에 넣지 말 것). 이모지·이모티콘은 생략하고 자연스러운 구어체로 말해 줘. 먼저 반갑게 인사하면서 네가 원하는 얼굴·세부조형·옷·목소리를 직접 꾸며 봐!'
+  ].join('\n');
+
+  const SAMPLE_JSON = '{"expression":"happy","actions":["handWave"]}';
+  const PROMPT_MARKER = '지금부터 너는 내 화면의 Momo 3D 아바타와 실시간으로 연결되어 있어';
+  const MOMO_TAG_PATTERN = '(?:\\[|【)\\s*MOMO\\s*(?:\\]|】)\\s*((?:(?!(?:\\[|【)\\s*\\/?MOMO\\s*(?:\\]|】))[\\s\\S])*?)\\s*(?:\\[|【)\\s*\\/\\s*MOMO\\s*(?:\\]|】)';
+  const MOMO_OPEN_ONLY_PATTERN = '(?:\\[|【)\\s*MOMO\\s*(?:\\]|】)\\s*(\\{[\\s\\S]*?\\})(?=\\s*(?:$|\\n))';
+  const MOMO_KNOWN_KEYS = new Set([
+    'expression', 'intensity', 'actions', 'action', 'frames', 'speed', 'stop', 'dance_music',
+    'voice', 'voice_rate', 'voice_pitch', 'shot', 'scene', 'camera', 'preset', 'base',
+    'face_vibe', 'hair', 'hair_color', 'eyes', 'glasses', 'top', 'bottom', 'shoes', 'shape',
+    'save_as', 'save_motion'
+  ]);
+  const MAX_SEEN = 500;
+
+  const host = location.hostname;
+  const source = host.includes('deepseek') ? 'DeepSeek'
+    : host.includes('kimi') || host.includes('moonshot') ? 'Kimi'
+    : host.includes('chatgpt') || host.includes('openai') ? 'ChatGPT'
+    : host.includes('claude') ? 'Claude'
+    : host.includes('gemini') ? 'Gemini'
+    : host.includes('grok') ? 'Grok'
+    : host.includes('qwen') ? 'Qwen'
+    : host.includes('perplexity') ? 'Perplexity'
+    : host.includes('poe') ? 'Poe'
+    : host.includes('character.ai') ? 'CharacterAI'
+    : host.replace(/^www\./, '') || 'WebAI';
+
+  const MSG_SELECTOR = host.includes('deepseek')
+    ? '.ds-markdown'
+    : host.includes('kimi') || host.includes('moonshot')
+      ? '[class*="segment-assistant"] [class*="markdown"], [class*="chat-content-item-assistant"] [class*="markdown"], .segment-content-box, .markdown-container, .markdown-body, .markdown'
+      : host.includes('chatgpt') || host.includes('openai')
+        ? '[data-message-author-role="assistant"]'
+        : host.includes('claude')
+          ? '.font-claude-message, [data-is-streaming]'
+          : host.includes('gemini')
+            ? 'model-response .markdown, model-response message-content, .model-response-text'
+            : '.markdown, .markdown-body, .prose, [class*="markdown"], [class*="assistant"], [class*="bot-message"], [class*="ai-message"], [class*="model-response"]';
+
+  const seen = new Set();
+  const sentFromMomo = new Set();
+  let enabled = true;
+  let avatarOnly = false;
+  let boundTabId = null;
+  let myTabId = null;
+  let initialized = false;
+
+  chrome.storage.local.get({ enabled: true, avatarOnly: false, boundTabId: null }, (d) => {
+    enabled = d.enabled !== false;
+    avatarOnly = d.avatarOnly === true;
+    boundTabId = typeof d.boundTabId === 'number' ? d.boundTabId : null;
+  });
+  chrome.storage.onChanged.addListener((ch) => {
+    if (ch.enabled) enabled = ch.enabled.newValue !== false;
+    if (ch.avatarOnly) avatarOnly = ch.avatarOnly.newValue === true;
+    if (ch.boundTabId) boundTabId = typeof ch.boundTabId.newValue === 'number' ? ch.boundTabId.newValue : null;
+  });
+
+  function isThisTabActiveTarget() {
+    if (boundTabId === null || myTabId === null) return true;
+    return boundTabId === myTabId;
+  }
+
+  function showToast(msg, ok = true) {
+    let el = document.getElementById('__momo_bridge_toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = '__momo_bridge_toast';
+      Object.assign(el.style, {
+        position: 'fixed', bottom: '20px', right: '20px', zIndex: '2147483647',
+        padding: '9px 14px', borderRadius: '999px', fontSize: '12.5px', fontWeight: '600',
+        fontFamily: 'system-ui, -apple-system, sans-serif', color: '#fff',
+        boxShadow: '0 8px 24px rgba(24,18,52,0.28)', transition: 'opacity .2s',
+        pointerEvents: 'none'
+      });
+      document.body.appendChild(el);
+    }
+    el.style.background = ok ? '#5f42d4' : '#c03956';
+    el.textContent = msg;
+    el.style.opacity = '1';
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = '0'; }, 2800);
+  }
+
+  function normalizeJson(raw) {
+    let s = String(raw || '').trim()
+      .replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '')
+      .replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+      .replace(/：/g, ':').replace(/，/g, ',');
+    const a = s.indexOf('{'), b = s.lastIndexOf('}');
+    if (a >= 0 && b > a) s = s.slice(a, b + 1);
+    try { return JSON.parse(s); } catch {}
+    try { return JSON.parse(s.replace(/'/g, '"')); } catch {}
+    try {
+      // Tolerate unquoted keys like {expression:"happy"}
+      const quotedKeys = s.replace(/([{,]\s*)([a-zA-Z_][a-zA-Z0-9_]*)(\s*:)/g, '$1"$2"$3').replace(/'/g, '"');
+      return JSON.parse(quotedKeys);
+    } catch {}
+    return null;
+  }
+
+  function isMomoCommandObject(obj) {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return false;
+    return Object.keys(obj).some((k) => MOMO_KNOWN_KEYS.has(k));
+  }
+
+  function rememberSeen(key) {
+    if (seen.size >= MAX_SEEN) {
+      const oldest = seen.values().next().value;
+      if (oldest !== undefined) seen.delete(oldest);
+    }
+    seen.add(key);
+  }
+
+  function safeSendMessage(msg, cb) {
+    if (!chrome?.runtime?.id) {
+      if (cb) cb(null);
+      return false;
+    }
+    try {
+      chrome.runtime.sendMessage(msg, (res) => {
+        if (cb) cb(chrome.runtime.lastError ? null : res);
+      });
+      return true;
+    } catch {
+      if (cb) cb(null);
+      return false;
+    }
+  }
+
+  safeSendMessage({ type: 'MOMO_GET_TAB_ID' }, (res) => {
+    if (typeof res?.tabId === 'number') myTabId = res.tabId;
+  });
+
+  let scanTimer = null;
+  const boxState = new WeakMap();
+  const spokenHistory = new Set();
+  let lastSpokenReply = '';
+
+  function rememberSpoken(text) {
+    if (!text) return;
+    if (spokenHistory.size >= MAX_SEEN) {
+      const oldest = spokenHistory.values().next().value;
+      if (oldest !== undefined) spokenHistory.delete(oldest);
+    }
+    spokenHistory.add(text);
+    lastSpokenReply = text;
+  }
+
+  function extractCommands(txt) {
+    const commands = [];
+    const seenInner = new Set();
+    const pushIfValid = (inner, requireKnownKey = false) => {
+      const s = String(inner || '').trim();
+      if (!s || s === SAMPLE_JSON || seenInner.has(s)) return;
+      const parsed = normalizeJson(s);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+      if (requireKnownKey && !isMomoCommandObject(parsed)) return;
+      seenInner.add(s);
+      commands.push({ inner: s, command: parsed });
+    };
+
+    // 1. Standard [MOMO]...[/MOMO] or fullwidth 【MOMO】...【/MOMO】
+    const tagRe = new RegExp(MOMO_TAG_PATTERN, 'gi');
+    for (const m of txt.matchAll(tagRe)) pushIfValid(m[1], false);
+
+    // 2. Unclosed [MOMO]{...} or 【MOMO】{...} at end of message
+    if (!commands.length) {
+      const openRe = new RegExp(MOMO_OPEN_ONLY_PATTERN, 'gi');
+      for (const m of txt.matchAll(openRe)) pushIfValid(m[1], false);
+    }
+
+    // 3. Bare JSON object or code block at end containing known Momo keys (when AI omitted [MOMO] wrapper)
+    if (!commands.length) {
+      const trimmed = txt.trim();
+      const tailMatch = trimmed.match(/(?:```(?:json)?\s*)?(\{[^{}\n]{4,1200}\})(?:\s*```)?\s*$/);
+      if (tailMatch) pushIfValid(tailMatch[1], true);
+    }
+    return commands;
+  }
+
+  function stripMomoTags(txt, commands = []) {
+    const stripRe = new RegExp(MOMO_TAG_PATTERN, 'gi');
+    let out = String(txt || '')
+      .replace(stripRe, (_all, inner) => {
+        const s = String(inner || '').replace(/```(?:json)?[\s\S]*?```/gi, ' ');
+        const a = s.indexOf('{'), b = s.lastIndexOf('}');
+        const leftover = (a >= 0 && b > a ? (s.slice(0, a) + ' ' + s.slice(b + 1)) : s).trim();
+        return leftover ? ` ${leftover} ` : ' ';
+      })
+      .replace(/(?:\[|【)\s*MOMO\s*(?:\]|】)\s*\{[\s\S]*$/gi, ' ')
+      .replace(/(?:\[|【)\s*\/?\s*MOMO\s*(?:\]|】)/gi, ' ');
+
+    // Also strip trailing bare JSON block if it was parsed as a Momo command
+    for (const c of commands) {
+      if (c.inner && out.includes(c.inner)) {
+        out = out.replace(c.inner, ' ');
+      }
+    }
+    return out
+      .replace(/```(?:json)?\s*```/gi, ' ')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+      .slice(0, 3000);
+  }
+
+  const LIST_WRAPPER_RE = /(?:^|[\s_-])(list|container|wrapper|scroll|history|sidebar|layout|page|main|root|app)(?:$|[\s_-])/i;
+  const THINK_BLOCK_RE = /(?:^|[\s_-])(?:ds-think(?:ing)?|model-thoughts?|thoughts-content|thoughts-container|thoughts-wrapper|thought-content|thought-container|thinking-content|thinking-container|reasoning-content|chain-of-thought|tool-call-container|search-result-card|sources-carousel|source-footnote|response-footer|message-actions|feedback-buttons|code-block-decoration|cdk-visually-hidden|sr-only|visually-hidden)(?:$|[\s_-])/i;
+  const THINK_TAGS = new Set(['MODEL-THOUGHTS', 'THOUGHT-PROCESS', 'THINKING-BLOCK', 'SOURCES-CAROUSEL', 'SOURCE-FOOTNOTE', 'MESSAGE-ACTIONS', 'RESPONSE-FOOTER', 'TTS-CONTROL', 'BARD-AVATAR', 'MAT-ICON', 'GOOGLE-SYMBOLS']);
+  const USER_BUBBLE_RE = /(?:segment-user|item-user|user-message|message-user|human-message|user-bubble|query-bubble|question-box|role-user|user-query|query-text|query-content)/i;
+  const LOADING_TEXT_RE = /^(?:생각\s*중|검색\s*중|답변\s*생성\s*중|생성\s*중|로딩|생각\s*과정\s*표시|show\s*thinking|thinking|searching|generating|loading|copy|복사|재생성|공유|gemini의\s*대답|just\s*a\s*sec)[.…\s]*$/i;
+
+  function isThinkingNode(el) {
+    let cur = el;
+    for (let d = 0; d < 8 && cur && cur !== document.body; d++) {
+      if (THINK_TAGS.has(cur.tagName)) return true;
+      if (cur.hidden || cur.getAttribute?.('aria-hidden') === 'true') return true;
+      const cls = String(cur.className || '');
+      if (THINK_BLOCK_RE.test(cls)) return true;
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  function isUserBubble(el) {
+    let cur = el;
+    for (let d = 0; d < 6 && cur && cur !== document.body; d++) {
+      if (cur.tagName === 'USER-QUERY') return true;
+      const role = cur.getAttribute?.('data-message-author-role') || cur.getAttribute?.('data-role') || '';
+      if (/^user$/i.test(role)) return true;
+      const cls = String(cur.className || '');
+      if (USER_BUBBLE_RE.test(cls)) return true;
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  function isElementHidden(el, root, cache) {
+    let cur = el;
+    const chain = [];
+    while (cur && cur !== root && cur !== document.body) {
+      if (cache.has(cur)) {
+        const res = cache.get(cur);
+        for (const c of chain) cache.set(c, res);
+        return res;
+      }
+      chain.push(cur);
+      if (cur.hidden || cur.getAttribute?.('aria-hidden') === 'true' || THINK_TAGS.has(cur.tagName)) {
+        for (const c of chain) cache.set(c, true);
+        return true;
+      }
+      const cls = String(cur.className || '');
+      if (THINK_BLOCK_RE.test(cls)) {
+        for (const c of chain) cache.set(c, true);
+        return true;
+      }
+      const st = getComputedStyle(cur);
+      if (st.display === 'none' || st.visibility === 'hidden') {
+        for (const c of chain) cache.set(c, true);
+        return true;
+      }
+      cur = cur.parentElement;
+    }
+    for (const c of chain) cache.set(c, false);
+    return false;
+  }
+
+  function extractVisibleText(el) {
+    // Fast visible-only text extraction excluding hidden/collapsed thoughts, icons, citations, code headers, and UI chrome
+    let text = '';
+    let lastBlock = null;
+    const hiddenCache = new Map();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node;
+    let guard = 0;
+    while ((node = walker.nextNode()) && guard < 4000) {
+      guard++;
+      const p = node.parentElement;
+      if (!p) continue;
+      if (p.closest('button, script, style, noscript, template, svg, nav, header, footer, mat-icon, google-symbols, model-thoughts, sources-carousel, source-footnote, message-actions, response-footer, tts-control, bard-avatar, .code-block-decoration, [role="button"], [aria-hidden="true"], [hidden]')) continue;
+      if (p !== el && isElementHidden(p, el, hiddenCache)) continue;
+      const val = node.nodeValue || '';
+      if (!val) continue;
+      const block = p.closest('p, li, div, h1, h2, h3, h4, h5, h6, blockquote, pre');
+      if (lastBlock && block && block !== lastBlock && text && !/\s$/.test(text) && !/^\s/.test(val)) {
+        text += '\n';
+      }
+      lastBlock = block || lastBlock;
+      text += val;
+    }
+    return text
+      .replace(/^(?:\s*(?:Gemini의\s*대답|생각\s*과정\s*표시|Show\s*thinking)\s*\n?)+/i, '')
+      .trim();
+  }
+
+  function dedupeInnermostMarkdown(nodes) {
+    if (nodes.length <= 1) return nodes;
+    // Prefer inner clean .markdown node over wrapping message-content when both matched
+    const nodeSet = new Set(nodes);
+    return nodes.filter((n) => {
+      if (n.classList?.contains('markdown')) return true;
+      for (const other of nodeSet) {
+        if (other !== n && n.contains(other) && other.classList?.contains('markdown')) return false;
+      }
+      return true;
+    });
+  }
+
+  function dedupeOuterNodes(nodes) {
+    if (nodes.length <= 1) return nodes;
+    const nodeSet = new Set(nodes);
+    return nodes.filter((n) => {
+      let p = n.parentElement;
+      while (p) {
+        if (nodeSet.has(p)) return false;
+        p = p.parentElement;
+      }
+      return true;
+    });
+  }
+
+  // Universal single-turn finder: finds any element containing [MOMO] / 【MOMO】 (even split across spans/code blocks)
+  function findUniversalMomoContainers() {
+    const found = new Set();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    let count = 0;
+    while ((node = walker.nextNode()) && count < 9000) {
+      count++;
+      const v = node.nodeValue || '';
+      if (!/momo/i.test(v)) continue;
+      let el = node.parentElement;
+      if (!el || el.id === '__momo_bridge_toast') continue;
+      if (el.closest('textarea, input, script, style, [contenteditable="true"], [role="textbox"]')) continue;
+      if (isThinkingNode(el) || isUserBubble(el)) continue;
+
+      let cur = el;
+      let matchEl = null;
+      for (let d = 0; d < 7 && cur && cur !== document.body && cur !== document.documentElement; d++) {
+        if (cur.tagName === 'MODEL-RESPONSE' || cur.tagName === 'RESPONSE-CONTAINER') break;
+        const t = cur.textContent || '';
+        if (t.length > 30000 || t.includes(PROMPT_MARKER)) break;
+        if (/(?:\[|【)\s*momo\s*(?:\]|】)/i.test(t) && /\{[\s\S]*\}/.test(t)) {
+          matchEl = cur;
+          const tag = cur.tagName;
+          const cls = String(cur.className || '');
+          const isSmallInline = /^(SPAN|CODE|PRE|STRONG|EM|B|I|A|P)$/.test(tag);
+          if (!isSmallInline && /markdown|prose|model-response-text|ds-markdown|segment-content/i.test(cls)) {
+            break;
+          }
+          if (!isSmallInline && !LIST_WRAPPER_RE.test(cls) && /segment|message|bubble|turn|reply|content|assistant|answer/i.test(cls)) {
+            break;
+          }
+          const parent = cur.parentElement;
+          if (!parent || parent === document.body || parent.tagName === 'MODEL-RESPONSE' || parent.tagName === 'RESPONSE-CONTAINER') break;
+          if (parent.querySelector('model-thoughts, [class*="thought"]')) break;
+          const pt = parent.textContent || '';
+          const pcls = String(parent.className || '');
+          if (pt.length > 30000 || pt.includes(PROMPT_MARKER) || LIST_WRAPPER_RE.test(pcls) || isUserBubble(parent)) break;
+          if (!isSmallInline && pt.length > t.length * 2.5 && t.length > 40) break;
+        }
+        cur = cur.parentElement;
+      }
+      if (matchEl) found.add(matchEl);
+    }
+    return dedupeOuterNodes([...found]);
+  }
+
+  function findAssistantCandidates() {
+    let nodes = [];
+    try {
+      nodes = [...document.querySelectorAll(MSG_SELECTOR)].filter((el) => {
+        if (!el || el.id === '__momo_bridge_toast') return false;
+        if (el.closest('textarea, input, [contenteditable="true"], [role="textbox"], header, nav, aside, footer, model-thoughts')) return false;
+        if (isThinkingNode(el) || isUserBubble(el)) return false;
+        const cls = String(el.className || '');
+        if (LIST_WRAPPER_RE.test(cls) && !/markdown|prose|segment-content|model-response-text/i.test(cls)) return false;
+        const t = el.textContent || '';
+        if (!t.trim() || t.length > 40000 || t.includes(PROMPT_MARKER)) return false;
+        return true;
+      });
+    } catch {}
+    nodes = dedupeOuterNodes(dedupeInnermostMarkdown(nodes));
+
+    // Merge universal [MOMO] containers ONLY when they do not wrap or duplicate an already-matched clean bubble
+    const uni = findUniversalMomoContainers().filter((u) => !nodes.some((n) => u === n || u.contains(n) || n.contains(u)));
+    if (uni.length) {
+      nodes = dedupeOuterNodes([...nodes, ...uni]);
+    }
+    return nodes.slice(-6);
+  }
+
+  // Lightweight polling scan (every 450ms, ZERO innerText reflow!)
+  function scanMessages() {
+    if (!chrome?.runtime?.id) {
+      if (scanTimer) clearInterval(scanTimer);
+      return;
+    }
+    if (!document.body) return;
+    if (!isThisTabActiveTarget()) return;
+
+    const recent = findAssistantCandidates();
+
+    for (const box of recent) {
+      if (!box || box.id === '__momo_bridge_toast') continue;
+      if (box.closest('textarea, input, [contenteditable="true"], [role="textbox"]')) continue;
+      if (isThinkingNode(box) || isUserBubble(box)) continue;
+
+      const txt = extractVisibleText(box);
+      if (!txt || txt.length > 80000 || txt.includes(PROMPT_MARKER)) continue;
+      if (sentFromMomo.has(txt.trim())) continue;
+
+      const commands = extractCommands(txt);
+      const cleanReply = stripMomoTags(txt, commands)
+        || commands.map((c) => (typeof c.command.speak === 'string' ? c.command.speak : typeof c.command.text === 'string' ? c.command.text : '')).filter(Boolean).join(' ').trim();
+
+      if (!commands.length && (!cleanReply || cleanReply.length < 2 || LOADING_TEXT_RE.test(cleanReply))) {
+        continue;
+      }
+
+      const openCount = (txt.match(/(?:\[|【)\s*momo\s*(?:\]|】)/gi) || []).length;
+      const closeCount = (txt.match(/(?:\[|【)\s*\/\s*momo\s*(?:\]|】)/gi) || []).length;
+      const hasUnclosedTag = openCount > closeCount && !commands.length;
+
+      let st = boxState.get(box);
+      if (!st) {
+        st = { lastText: '', stableCount: 0, changedAt: Date.now(), sentCommands: new Set(), spokenText: '' };
+        boxState.set(box, st);
+      }
+
+      if (!initialized) {
+        for (const c of commands) {
+          st.sentCommands.add(c.inner);
+          rememberSeen(`${c.inner}|${cleanReply.slice(0, 48)}`);
+        }
+        st.spokenText = cleanReply;
+        st.lastText = txt;
+        st.stableCount = 3;
+        st.changedAt = Date.now() - 5000;
+        if (cleanReply) rememberSpoken(cleanReply);
+        continue;
+      }
+
+      if (!hasUnclosedTag && txt === st.lastText) st.stableCount++;
+      else {
+        st.lastText = txt;
+        st.stableCount = 0;
+        st.changedAt = Date.now();
+      }
+
+      if (!enabled) continue;
+
+      // 1. Trigger avatar commands immediately as each [MOMO]...[/MOMO] completes
+      for (const c of commands) {
+        if (st.sentCommands.has(c.inner)) continue;
+        const cmdKey = `${c.inner}|${cleanReply.slice(0, 48)}`;
+        st.sentCommands.add(c.inner);
+        if (seen.has(cmdKey)) continue;
+        rememberSeen(cmdKey);
+        safeSendMessage({
+          type: 'MOMO_CMD',
+          payload: { source, command: c.command, text: '', silent: avatarOnly }
+        }, (res) => {
+          if (!res) return;
+          if (res.ok) {
+            showToast(`✨ Momo 반영됨 (${source}${avatarOnly ? ' · 조종전용' : ''}${res.clients ? '' : ' · 모모 창을 열어두세요'})`, true);
+          } else if (!res.skipped) {
+            showToast(`Momo 연결 실패: ${res.error || '서버 확인'}`, false);
+          }
+        });
+      }
+
+      // 2. Time-based + tick stability (works smoothly even in background tabs poked by background.js!)
+      const hasClosedTag = openCount > 0 && closeCount >= openCount && commands.length > 0;
+      const idleMs = Date.now() - (st.changedAt || 0);
+      const isStable = hasClosedTag
+        ? (st.stableCount >= 1 || idleMs >= 450)
+        : commands.length
+          ? (st.stableCount >= 2 || idleMs >= 800)
+          : (st.stableCount >= 2 && idleMs >= 1100);
+      if (isStable && cleanReply && cleanReply !== st.spokenText) {
+        if (!st.spokenText && spokenHistory.has(cleanReply)) {
+          st.spokenText = cleanReply;
+          continue;
+        }
+        let toSpeak = cleanReply;
+        let appendText = false;
+        const prevSpoken = st.spokenText || (lastSpokenReply && cleanReply.startsWith(lastSpokenReply) ? lastSpokenReply : '');
+        if (prevSpoken && cleanReply.startsWith(prevSpoken)) {
+          toSpeak = cleanReply.slice(prevSpoken.length).trim();
+          appendText = true;
+        }
+        st.spokenText = cleanReply;
+        rememberSpoken(cleanReply);
+        if (toSpeak) {
+          safeSendMessage({
+            type: 'MOMO_CMD',
+            payload: { source, command: {}, text: toSpeak, appendText, silent: avatarOnly }
+          }, (res) => {
+            if (!res) return;
+            if (!commands.length && res.ok) {
+              showToast(`💬 Momo 대화 전달됨 (${source}${res.clients ? '' : ' · 모모 창을 열어두세요'})`, true);
+            } else if (!res.ok && !res.skipped) {
+              showToast(`Momo 연결 실패: ${res.error || '서버 확인'}`, false);
+            }
+          });
+        }
+      }
+    }
+
+    if (!initialized) {
+      initialized = true;
+    }
+  }
+
+  // Snapshot existing messages immediately on load/injection so a newly generated reply is never swallowed
+  scanMessages();
+  scanTimer = setInterval(scanMessages, 450);
+
+  // Also observe DOM mutations lightly when tab is in the background so background-tab streaming isn't delayed
+  let mutQueued = false;
+  if (typeof MutationObserver !== 'undefined' && document.body) {
+    const bgObs = new MutationObserver(() => {
+      if (!document.hidden || mutQueued) return;
+      mutQueued = true;
+      setTimeout(() => { mutQueued = false; scanMessages(); }, 400);
+    });
+    try { bgObs.observe(document.body, { childList: true, subtree: true, characterData: true }); } catch {}
+  }
+
+  function isVisibleRect(el) {
+    const r = el.getBoundingClientRect();
+    return r.width > 40 && r.height > 14;
+  }
+
+  function findChatInput() {
+    // 1. Prefer known rich chat editors first (works for Gemini Quill, ChatGPT, Claude even in background tabs)
+    const prioritySelectors = [
+      'rich-textarea .ql-editor[contenteditable="true"]',
+      '.ql-editor[contenteditable="true"]',
+      '#prompt-textarea',
+      '[data-testid="prompt-textarea"]',
+      'div[contenteditable="true"][role="textbox"]'
+    ];
+    for (const sel of prioritySelectors) {
+      const matches = [...document.querySelectorAll(sel)].filter((el) => !el.disabled && !el.readOnly);
+      if (matches.length) {
+        return matches.find(isVisibleRect) || matches.at(-1);
+      }
+    }
+
+    // 2. Standard textareas (DeepSeek, Kimi, etc.)
+    const allTextareas = [...document.querySelectorAll('textarea:not([disabled]):not([readonly])')];
+    const visTextareas = allTextareas.filter(isVisibleRect);
+    const taPool = visTextareas.length ? visTextareas : allTextareas;
+    if (taPool.length) {
+      return taPool.find((el) => /chat|prompt|message|ask|입력|질문|메시지/i.test(`${el.id} ${el.placeholder} ${el.className}`)) || taPool.at(-1);
+    }
+
+    // 3. Any contenteditable input
+    const allEditables = [...document.querySelectorAll('[contenteditable="true"][role="textbox"], div[contenteditable="true"], p[contenteditable="true"]')];
+    const visEditables = allEditables.filter(isVisibleRect);
+    const edPool = visEditables.length ? visEditables : allEditables;
+    if (edPool.length) return edPool.at(-1);
+
+    // 4. Text input fallback
+    const allInputs = [...document.querySelectorAll('input[type="text"]:not([disabled]):not([readonly]), input:not([type]):not([disabled]):not([readonly])')];
+    const visInputs = allInputs.filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 100 && r.height > 20;
+    });
+    return (visInputs.length ? visInputs : allInputs).at(-1) || null;
+  }
+
+  function normText(s) {
+    return String(s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function getInputText(el) {
+    if (!el) return '';
+    if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') return el.value || '';
+    return el.textContent || '';
+  }
+
+  function insertPromptIntoChat(text) {
+    const el = findChatInput();
+    if (!el) return false;
+    const str = String(text || '');
+    const want = normText(str);
+    try { el.focus({ preventScroll: true }); } catch { try { el.focus(); } catch {} }
+
+    if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+      const prevVal = el.value;
+      const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+      if (setter) setter.call(el, str);
+      else el.value = str;
+      const tracker = el._valueTracker;
+      if (tracker) tracker.setValue(prevVal === str ? '' : prevVal);
+      try { el.setSelectionRange(str.length, str.length); } catch {}
+      el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: str }));
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: str }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    }
+
+    // Contenteditable editors (Gemini Quill .ql-editor, ChatGPT/Claude ProseMirror, etc.)
+    // 1. Try execCommand ONLY when document has focus (execCommand fails silently in background tabs!)
+    if (document.hasFocus()) {
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = window.getSelection();
+        if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+        document.execCommand('insertText', false, str);
+      } catch {}
+    }
+
+    // 2. If background tab or execCommand didn't populate the exact text, try synthetic paste (works in unfocused Quill/ProseMirror/Lexical)
+    if (normText(getInputText(el)) !== want) {
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = window.getSelection();
+        if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+        const dt = new DataTransfer();
+        dt.setData('text/plain', str);
+        const pasteEv = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+        el.dispatchEvent(pasteEv);
+      } catch {}
+    }
+
+    // 3. Direct DOM update fallback (guaranteed to work in background tabs on Gemini's Quill .ql-editor!)
+    if (normText(getInputText(el)) !== want) {
+      const isQuill = el.classList.contains('ql-editor') || !!el.closest('rich-textarea');
+      el.classList.remove('ql-blank');
+      const lines = str.split(/\r?\n/);
+      if (isQuill || el.querySelector('p')) {
+        const nodes = lines.map((line) => {
+          const p = document.createElement('p');
+          if (line) p.textContent = line;
+          else p.appendChild(document.createElement('br'));
+          return p;
+        });
+        el.replaceChildren(...nodes);
+        try {
+          const last = nodes.at(-1) || el;
+          const r = document.createRange();
+          r.selectNodeContents(last);
+          r.collapse(false);
+          const sel = window.getSelection();
+          if (sel) { sel.removeAllRanges(); sel.addRange(r); }
+        } catch {}
+      } else {
+        el.textContent = str;
+      }
+      el.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, composed: true, cancelable: true, inputType: 'insertText', data: str }));
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: str }));
+      el.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+      el.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, composed: true, key: ' ' }));
+      const rich = el.closest('rich-textarea');
+      if (rich) {
+        rich.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        rich.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+      }
+    }
+    return true;
+  }
+
+  function isButtonEnabled(b) {
+    if (!b || b.disabled) return false;
+    if (b.getAttribute('aria-disabled') === 'true') return false;
+    if (b.classList?.contains('disabled')) return false;
+    const style = getComputedStyle(b);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none') return false;
+    return true;
+  }
+
+  function findSendButton(cur) {
+    const selectors = [
+      'button.send-button',
+      'button[aria-label*="프롬프트 보내기"]',
+      'button[aria-label*="Send message"]',
+      'button[data-testid="send-button"]',
+      'button[aria-label*="Send"]',
+      'button[aria-label*="전송"]',
+      'button[aria-label*="보내기"]',
+      'button[mattooltip*="보내기"]',
+      'button[mattooltip*="전송"]',
+      'button[mattooltip*="Send"]',
+      'div[role="button"][aria-label*="Send"]',
+      'div[role="button"][aria-label*="전송"]',
+      'div[role="button"][aria-label*="보내기"]',
+      '[class*="send-button"]',
+      'button[type="submit"]'
+    ];
+    for (const sel of selectors) {
+      const btn = [...document.querySelectorAll(sel)]
+        .filter((b) => {
+          if (!isButtonEnabled(b)) return false;
+          const label = (b.getAttribute('aria-label') || b.getAttribute('title') || '').toLowerCase();
+          if (/stop|cancel|중지|취소/.test(label)) return false;
+          return true;
+        })
+        .at(-1);
+      if (btn) return btn;
+    }
+
+    const composer = cur?.closest('form, rich-textarea, [class*="input-area"], [class*="chat-input"], [class*="input"], [class*="composer"], [class*="editor"]') || cur?.parentElement?.parentElement?.parentElement;
+    if (composer) {
+      const divBtns = [...composer.querySelectorAll('button, div[role="button"]')]
+        .filter((b) => {
+          if (!isButtonEnabled(b)) return false;
+          const txt = (b.textContent || '').trim().toLowerCase();
+          // Allow icon-only buttons OR Material icon glyph names like "send" / "arrow_upward"
+          if (txt.length > 0 && !/^(send|arrow_upward|north|publish|submit|전송|보내기)$/.test(txt)) return false;
+          const label = (b.getAttribute('aria-label') || b.getAttribute('title') || b.getAttribute('mattooltip') || '').toLowerCase();
+          if (/attach|upload|stop|file|mic|voice|record|menu|more|plus|add|중지|첨부|마이크|음성|추가/.test(label)) return false;
+          return true;
+        });
+      return divBtns.at(-1) || null;
+    }
+    return null;
+  }
+
+  function clickButtonFully(btn) {
+    try { btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, isPrimary: true })); } catch {}
+    try { btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); } catch {}
+    try { btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, isPrimary: true })); } catch {}
+    try { btn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true })); } catch {}
+    try { btn.click(); } catch {}
+  }
+
+  function submitChatInput() {
+    const ta = findChatInput();
+    if (!ta) return false;
+    const isGemini = host.includes('gemini');
+    let submitted = false;
+    let lastClickAt = 0;
+    let obs = null;
+    const timers = [];
+
+    const cleanup = () => {
+      submitted = true;
+      if (obs) { try { obs.disconnect(); } catch {} obs = null; }
+      for (const id of timers) clearTimeout(id);
+    };
+
+    const hasInput = () => {
+      const cur = findChatInput() || ta;
+      return normText(getInputText(cur)).length > 0;
+    };
+
+    const trySubmit = (allowEnter = false) => {
+      if (submitted) return true;
+      if (!hasInput()) { cleanup(); return true; }
+      if (Date.now() - lastClickAt < 550) return true;
+      const cur = findChatInput() || ta;
+      // On Gemini (or whenever tab is in background), prefer clicking the real Send button first!
+      const btn = findSendButton(cur);
+      if (btn) {
+        lastClickAt = Date.now();
+        clickButtonFully(btn);
+        setTimeout(() => { if (!hasInput()) cleanup(); }, 100);
+        return true;
+      }
+      if (allowEnter && cur) {
+        lastClickAt = Date.now();
+        try { cur.focus({ preventScroll: true }); } catch {}
+        const evInit = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, shiftKey: false, bubbles: true, cancelable: true };
+        cur.dispatchEvent(new KeyboardEvent('keydown', evInit));
+        cur.dispatchEvent(new KeyboardEvent('keypress', evInit));
+        cur.dispatchEvent(new KeyboardEvent('keyup', evInit));
+      }
+      return false;
+    };
+
+    // 1. Immediate attempt (next microtask after input events settle in Angular/React)
+    Promise.resolve().then(() => {
+      if (!trySubmit(!isGemini)) {
+        // Watch composer DOM so the exact moment Gemini swaps Mic -> Send button in background tab, we click it!
+        const scope = ta.closest('input-area-v2, .input-area-container, form, [class*="input-area"], [class*="composer"]') || ta.parentElement?.parentElement?.parentElement || document.body;
+        if (typeof MutationObserver !== 'undefined' && scope) {
+          obs = new MutationObserver(() => {
+            if (submitted || Date.now() - lastClickAt < 550) return;
+            if (!hasInput()) { cleanup(); return; }
+            const btn = findSendButton(findChatInput() || ta);
+            if (btn) {
+              lastClickAt = Date.now();
+              clickButtonFully(btn);
+              setTimeout(() => { if (!hasInput()) cleanup(); }, 120);
+            }
+          });
+          try { obs.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'class'] }); } catch {}
+        }
+      }
+    });
+
+    // 2. Fallback retries (works reliably even under background tab timer throttling)
+    for (const ms of [120, 420, 950, 1700]) {
+      timers.push(setTimeout(() => { trySubmit(true); }, ms));
+    }
+    timers.push(setTimeout(cleanup, 3200));
+    return true;
+  }
+
+  function deliverIncomingPrompt(text) {
+    const clean = String(text || '').trim();
+    if (!clean) return false;
+    sentFromMomo.add(clean);
+    if (sentFromMomo.size > 100) sentFromMomo.delete(sentFromMomo.values().next().value);
+    if (insertPromptIntoChat(clean)) {
+      submitChatInput();
+      showToast('🎙️ 모모 → ' + source + ' 전송됨', true);
+      return true;
+    }
+    return false;
+  }
+
+  function sendMessageWithTimeout(msg, timeoutMs = 25000) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (v) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(t);
+        resolve(v);
+      };
+      const t = setTimeout(() => done(null), timeoutMs);
+      safeSendMessage(msg, done);
+    });
+  }
+
+  let lastOutboxId = -1;
+  let polling = false;
+  async function pollOutbox() {
+    if (!chrome?.runtime?.id) return;
+    if (polling) return;
+    // When a specific tab is bound, background.js handles outbox polling directly (immune to background-tab throttling!)
+    if (boundTabId !== null) {
+      if (enabled && !avatarOnly && myTabId !== null && boundTabId === myTabId) {
+        safeSendMessage({ type: 'MOMO_KEEPALIVE' });
+      }
+      setTimeout(pollOutbox, 16000);
+      return;
+    }
+    if (!enabled || avatarOnly || !isThisTabActiveTarget()) {
+      setTimeout(pollOutbox, 2000);
+      return;
+    }
+    polling = true;
+    try {
+      if (lastOutboxId < 0) {
+        const ping = await sendMessageWithTimeout({ type: 'MOMO_PING' }, 8000);
+        if (ping?.ok && typeof ping.outboxSeq === 'number') lastOutboxId = ping.outboxSeq;
+        else { polling = false; setTimeout(pollOutbox, 2500); return; }
+      }
+      const res = await sendMessageWithTimeout({ type: 'MOMO_WAIT_OUTBOX', after: lastOutboxId }, 25000);
+      if (res?.ok) {
+        if (typeof res.latestId === 'number') {
+          lastOutboxId = res.latestId < lastOutboxId ? res.latestId : Math.max(lastOutboxId, res.latestId);
+        }
+        if (Array.isArray(res.items) && res.items.length && enabled && !avatarOnly && isThisTabActiveTarget() && boundTabId === null) {
+          for (const it of res.items) {
+            if (it?.text) deliverIncomingPrompt(it.text);
+          }
+        }
+        polling = false;
+        setTimeout(pollOutbox, 180);
+        return;
+      }
+      if (!res || !res.skipped) lastOutboxId = -1;
+    } catch {
+      lastOutboxId = -1;
+    }
+    polling = false;
+    setTimeout(pollOutbox, 2500);
+  }
+  setTimeout(pollOutbox, 600);
+
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type === 'MOMO_SCAN_NOW') {
+      scanMessages();
+      sendResponse({ ok: true });
+      return false;
+    }
+    if (msg?.type === 'MOMO_SUBMIT_TEXT') {
+      const inserted = enabled && !avatarOnly ? deliverIncomingPrompt(msg.text) : false;
+      sendResponse({ ok: true, inserted, source });
+      return false;
+    }
+    if (msg?.type === 'MOMO_INSERT_PROMPT') {
+      const promptText = msg.prompt || MOMO_PROMPT;
+      const inserted = insertPromptIntoChat(promptText);
+      if (inserted) showToast('✨ 전체 아바타 제어 규칙을 입력창에 넣었어요! 전송(Enter)을 눌러주세요.', true);
+      sendResponse({ ok: true, inserted, source });
+      return false;
+    }
+    if (msg?.type === 'MOMO_BOUND_NOTIFY') {
+      showToast(`🔗 이 탭(${source})이 모모 아바타와 연결됐어요!`, true);
+      sendResponse({ ok: true, source });
+      return false;
+    }
+    return false;
+  });
+})();

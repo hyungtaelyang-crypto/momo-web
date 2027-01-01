@@ -1,0 +1,11 @@
+# Momo Web AI Bridge 크롬 확장 설치 방법 (10초 완료)
+
+1. Chrome(또는 Edge) 주소창에 `chrome://extensions` 입력 후 이동
+2. 오른쪽 위 **개발자 모드** 스위치 켜기
+3. 왼쪽 위 **압축해제된 확장 프로그램을 로드합니다** 클릭 → 이 폴더(`D:\workspace\momo-web\chrome-bridge`) 선택!
+
+## 사용 방법 (DeepSeek / ChatGPT / Claude / Gemini 웹 — API 키 불필요!)
+1. 브라우저에서 모모 웹(`http://localhost:10000`)을 한쪽 창에 열어 둡니다.
+2. 다른 탭에서 `https://chat.deepseek.com` (또는 ChatGPT/Claude/Gemini 웹)을 엽니다.
+3. 크롬 우상단 확장 아이콘 → **Momo Web AI Bridge** 클릭 → **✨ 현재 AI 채팅창에 연결 규칙 넣기** 클릭 후 전송(Enter)!
+4. 이제부터 AI와 대화하면 AI가 답변 끝에 출력하는 `[MOMO]{...}[/MOMO]` 명령을 확장이 자동으로 감지해 모모 아바타의 얼굴·의상·표정·동작을 실시간 조종합니다.

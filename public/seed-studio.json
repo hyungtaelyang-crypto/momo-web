@@ -1,0 +1,1463 @@
+{
+    "looks":  [
+                  {
+                      "base":  "ingrid",
+                      "color":  "grey",
+                      "shape":  {
+                                    "blush":  0.08,
+                                    "browHeight":  0.06,
+                                    "cheekbones":  0.06,
+                                    "cheeks":  0.04,
+                                    "chinWidth":  -0.1,
+                                    "eyeSize":  0.18,
+                                    "eyeTilt":  0.08,
+                                    "faceWidth":  -0.08,
+                                    "jawWidth":  -0.14,
+                                    "lipGloss":  0.25,
+                                    "lipTint":  0.18,
+                                    "lowerLip":  0.08,
+                                    "noseBridge":  0.12,
+                                    "noseWidth":  -0.08,
+                                    "shine":  0.75,
+                                    "softness":  1.1,
+                                    "tone":  0.12,
+                                    "upperLip":  0.05,
+                                    "warmth":  -0.08,
+                                    "wrinkles":  0.25
+                                },
+                      "eyes":  "greyblue",
+                      "hair":  "sidebob",
+                      "clothes":  {
+                                      "top":  "hoodie",
+                                      "topColor":  "#f1f1ee",
+                                      "bottom":  "chinos"
+                                  },
+                      "name":  "엘리얼굴"
+                  },
+                  {
+                      "base":  "mei",
+                      "color":  "black",
+                      "hair":  "longwavy",
+                      "eyes":  "darkbrown",
+                      "shape":  {
+                                    "eyeSize":  0.22,
+                                    "faceWidth":  -0.08,
+                                    "cheeks":  0.12,
+                                    "jawWidth":  -0.18,
+                                    "chinWidth":  -0.12,
+                                    "upperLip":  0.1,
+                                    "lipTint":  0.28,
+                                    "lipGloss":  0.28,
+                                    "blush":  0.14,
+                                    "shine":  0.78,
+                                    "eyeTilt":  0.06,
+                                    "lowerLip":  0.08,
+                                    "softness":  1.15,
+                                    "hairLength":  1.35,
+                                    "hairShine":  0.86,
+                                    "hairSoftness":  0.86,
+                                    "hairVolume":  0.62,
+                                    "hairCurl":  0.55
+                                },
+                      "clothes":  {
+                                      "top":  "minidress",
+                                      "topColor":  "#5e2430",
+                                      "shoes":  "pumps",
+                                      "shoeColor":  "#1d1d1f"
+                                  },
+                      "name":  "지아"
+                  },
+                  {
+                      "base":  "ingrid",
+                      "color":  "grey",
+                      "shape":  {
+                                    "blush":  0.08,
+                                    "browHeight":  0.06,
+                                    "cheekbones":  0.06,
+                                    "cheeks":  0.04,
+                                    "chinWidth":  -0.1,
+                                    "eyeSize":  0.18,
+                                    "eyeTilt":  0.08,
+                                    "faceWidth":  -0.08,
+                                    "jawWidth":  -0.14,
+                                    "lipGloss":  0.25,
+                                    "lipTint":  0.18,
+                                    "lowerLip":  0.08,
+                                    "noseBridge":  0.12,
+                                    "noseWidth":  -0.08,
+                                    "shine":  0.75,
+                                    "softness":  1.1,
+                                    "tone":  0.12,
+                                    "upperLip":  0.05,
+                                    "warmth":  -0.08,
+                                    "wrinkles":  0.25,
+                                    "hairLength":  1.05,
+                                    "hairSoftness":  0.86,
+                                    "hairShine":  0.86,
+                                    "hairCurl":  0.45,
+                                    "hairVolume":  0.62
+                                },
+                      "eyes":  "greyblue",
+                      "hair":  "medium",
+                      "clothes":  {
+                                      "topColor":  "#1d5fa7",
+                                      "bottomColor":  "#1d5fa7",
+                                      "bottom":  "swimshorts",
+                                      "top":  "swimtop",
+                                      "shoes":  "none"
+                                  },
+                      "name":  "엘리"
+                  },
+                  {
+                      "base":  "mei",
+                      "color":  "chestnut",
+                      "hair":  "longwavy",
+                      "eyes":  "brown",
+                      "shape":  {
+                                    "eyeSize":  0.16,
+                                    "faceWidth":  -0.09,
+                                    "cheeks":  0.09,
+                                    "jawWidth":  -0.19,
+                                    "chinWidth":  -0.11,
+                                    "upperLip":  0.1,
+                                    "lipTint":  0.34,
+                                    "lipGloss":  0.26,
+                                    "blush":  0.14,
+                                    "shine":  0.72,
+                                    "chinHeight":  -0.06,
+                                    "eyeTilt":  0.08,
+                                    "browHeight":  0.07,
+                                    "lowerLip":  0.06,
+                                    "softness":  1.08,
+                                    "wrinkles":  0.26,
+                                    "hairSoftness":  0.84,
+                                    "hairShine":  0.78,
+                                    "hairVolume":  0.56,
+                                    "hairCurl":  0.47,
+                                    "hairLength":  1.06
+                                },
+                      "clothes":  {
+                                      "top":  "silkblouse",
+                                      "topColor":  "#82abc9",
+                                      "bottom":  "miniskirt",
+                                      "bottomColor":  "#f3ead9",
+                                      "shoes":  "flats",
+                                      "shoeColor":  "#eee0ca"
+                                  },
+                      "name":  "하린"
+                  },
+                  {
+                      "base":  "clara",
+                      "color":  "chestnut",
+                      "hair":  "medium",
+                      "shape":  {
+                                    "cheeks":  0.14,
+                                    "chinWidth":  -0.14,
+                                    "eyeSize":  0.23,
+                                    "lipTint":  0.34,
+                                    "faceWidth":  -0.075,
+                                    "faceLength":  -0.11,
+                                    "cheekbones":  0.1,
+                                    "jawWidth":  -0.19,
+                                    "chinHeight":  -0.13,
+                                    "eyeTilt":  0.08,
+                                    "eyeSpacing":  0.02,
+                                    "browHeight":  0.12,
+                                    "noseWidth":  -0.12,
+                                    "noseLength":  -0.05,
+                                    "noseTurn":  0.08,
+                                    "upperLip":  0.125,
+                                    "lowerLip":  0.08,
+                                    "mouthWidth":  -0.05,
+                                    "lipGloss":  0.35,
+                                    "blush":  0.12,
+                                    "shine":  0.7,
+                                    "softness":  1.12,
+                                    "wrinkles":  0.25,
+                                    "warmth":  -0.075,
+                                    "tone":  0.1,
+                                    "hairSoftness":  0.91,
+                                    "hairShine":  0.78,
+                                    "hairVolume":  0.68,
+                                    "hairCurl":  0.46,
+                                    "hairLength":  1.13
+                                },
+                      "eyes":  "greyblue",
+                      "clothes":  {
+                                      "top":  "velvetdress",
+                                      "topColor":  "#702132",
+                                      "shoes":  "pumps",
+                                      "shoeColor":  "#2b1824"
+                                  },
+                      "name":  "하린 로즈"
+                  },
+                  {
+                      "base":  "freya",
+                      "color":  "blond",
+                      "hair":  "ponytail",
+                      "shape":  {
+                                    "browHeight":  0.08,
+                                    "upperLip":  0.1,
+                                    "eyeSize":  0.2,
+                                    "cheeks":  0.1,
+                                    "hairSoftness":  0.85,
+                                    "hairLength":  1.12,
+                                    "lipGloss":  0.3,
+                                    "hairShine":  0.85,
+                                    "hairVolume":  0.62,
+                                    "chinWidth":  -0.1,
+                                    "faceWidth":  -0.06,
+                                    "lowerLip":  0.08,
+                                    "hairCurl":  0.35,
+                                    "jawWidth":  -0.14,
+                                    "lipTint":  0.3,
+                                    "eyeTilt":  0.06,
+                                    "softness":  1.1,
+                                    "blush":  0.14,
+                                    "shine":  0.76
+                                },
+                      "clothes":  {
+                                      "shoes":  "sneakers",
+                                      "bottomColor":  "#f5ebd6",
+                                      "shoeColor":  "#eeeeea",
+                                      "bottom":  "miniskirt",
+                                      "top":  "silkblouse",
+                                      "topColor":  "#0f766e"
+                                  },
+                      "eyes":  "green",
+                      "name":  "루미"
+                  }
+              ],
+    "customs":  [
+                    {
+                        "id":  "눈인사",
+                        "name":  "눈인사",
+                        "frames":  [
+                                       {
+                                           "ms":  440,
+                                           "values":  {
+                                                          "inner_brow_raiser_l":  0.34,
+                                                          "inner_brow_raiser_r":  0.34,
+                                                          "outer_brow_raiser_l":  0.46,
+                                                          "outer_brow_raiser_r":  0.4,
+                                                          "upper_lid_raiser_l":  0.18,
+                                                          "upper_lid_raiser_r":  0.18,
+                                                          "headPitch":  -4
+                                                      }
+                                       },
+                                       {
+                                           "ms":  880,
+                                           "values":  {
+                                                          "headTilt":  9,
+                                                          "headYaw":  -6,
+                                                          "outer_brow_raiser_l":  0.2,
+                                                          "outer_brow_raiser_r":  0.1,
+                                                          "lip_corner_puller_l":  0.66,
+                                                          "lip_corner_puller_r":  0.6,
+                                                          "cheek_raiser_l":  0.36,
+                                                          "cheek_raiser_r":  0.33
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1380,
+                                           "values":  {
+                                                          "headPitch":  11,
+                                                          "eyes_closed_l":  0.94,
+                                                          "eyes_closed_r":  0.94,
+                                                          "headTilt":  6
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1640,
+                                           "values":  {
+                                                          "headPitch":  6,
+                                                          "eyes_closed_l":  0,
+                                                          "eyes_closed_r":  0
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2100,
+                                           "values":  {
+                                                          "headPitch":  0,
+                                                          "headTilt":  2,
+                                                          "jaw_drop":  0.1,
+                                                          "lip_corner_puller_l":  0.74,
+                                                          "lip_corner_puller_r":  0.7
+                                                      }
+                                       },
+                                       {
+                                           "ms":  3000,
+                                           "values":  {
+                                                          "headTilt":  -4,
+                                                          "jaw_drop":  0.04
+                                                      }
+                                       }
+                                   ]
+                    },
+                    {
+                        "id":  "리듬 댄스",
+                        "name":  "리듬 댄스",
+                        "frames":  [
+                                       {
+                                           "ms":  350,
+                                           "values":  {
+                                                          "armOutL":  20,
+                                                          "armOutR":  16,
+                                                          "armRaiseL":  28,
+                                                          "armRaiseR":  22,
+                                                          "elbowL":  92,
+                                                          "elbowR":  82,
+                                                          "fingersL":  -0.7,
+                                                          "fingersR":  -0.5,
+                                                          "gazeX":  -6,
+                                                          "gazeY":  -6,
+                                                          "headTilt":  8,
+                                                          "headYaw":  20,
+                                                          "shoulderL":  10,
+                                                          "torsoTilt":  -6
+                                                      }
+                                       },
+                                       {
+                                           "ms":  750,
+                                           "values":  {
+                                                          "armOutR":  26,
+                                                          "armRaiseL":  22,
+                                                          "armRaiseR":  36,
+                                                          "elbowR":  96,
+                                                          "gazeX":  6,
+                                                          "headTilt":  -8,
+                                                          "headYaw":  -20,
+                                                          "shoulderL":  2,
+                                                          "shoulderR":  12,
+                                                          "torsoTilt":  6,
+                                                          "wristWaveR":  20
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1150,
+                                           "values":  {
+                                                          "armOutL":  34,
+                                                          "armOutR":  18,
+                                                          "armRaiseL":  62,
+                                                          "armRaiseR":  24,
+                                                          "elbowL":  78,
+                                                          "elbowR":  98,
+                                                          "fingersL":  -0.9,
+                                                          "fingersR":  0.4,
+                                                          "gazeX":  0,
+                                                          "headPitch":  5,
+                                                          "headTilt":  10,
+                                                          "headYaw":  10,
+                                                          "shoulderL":  14,
+                                                          "shoulderR":  2,
+                                                          "torsoTilt":  9,
+                                                          "torsoYaw":  -10,
+                                                          "wristWaveL":  24
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1600,
+                                           "values":  {
+                                                          "armOutL":  18,
+                                                          "armOutR":  34,
+                                                          "armRaiseL":  24,
+                                                          "armRaiseR":  62,
+                                                          "elbowL":  98,
+                                                          "elbowR":  78,
+                                                          "fingersL":  0.4,
+                                                          "fingersR":  -0.9,
+                                                          "headPitch":  9,
+                                                          "headTilt":  -10,
+                                                          "headYaw":  -10,
+                                                          "shoulderL":  2,
+                                                          "shoulderR":  14,
+                                                          "torsoTilt":  -9,
+                                                          "torsoYaw":  10,
+                                                          "wristWaveR":  24
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2050,
+                                           "values":  {
+                                                          "armOutL":  38,
+                                                          "armOutR":  38,
+                                                          "armRaiseL":  86,
+                                                          "armRaiseR":  86,
+                                                          "elbowL":  58,
+                                                          "elbowR":  58,
+                                                          "fingersL":  -0.9,
+                                                          "fingersR":  -0.9,
+                                                          "headPitch":  2,
+                                                          "headTilt":  8,
+                                                          "headYaw":  6,
+                                                          "shoulderL":  14,
+                                                          "shoulderR":  14,
+                                                          "torsoPitch":  -4,
+                                                          "torsoTilt":  7,
+                                                          "torsoYaw":  -6,
+                                                          "wristWaveL":  -22,
+                                                          "wristWaveR":  22
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2500,
+                                           "values":  {
+                                                          "armOutL":  24,
+                                                          "armOutR":  24,
+                                                          "armRaiseL":  48,
+                                                          "armRaiseR":  48,
+                                                          "elbowL":  102,
+                                                          "elbowR":  102,
+                                                          "fingersL":  0.5,
+                                                          "fingersR":  0.5,
+                                                          "headPitch":  10,
+                                                          "headTilt":  -9,
+                                                          "headYaw":  -8,
+                                                          "shoulderL":  6,
+                                                          "shoulderR":  6,
+                                                          "torsoPitch":  5,
+                                                          "torsoTilt":  -7,
+                                                          "torsoYaw":  10,
+                                                          "wristWaveL":  22,
+                                                          "wristWaveR":  -22
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2950,
+                                           "values":  {
+                                                          "armOutL":  40,
+                                                          "armRaiseL":  78,
+                                                          "armRaiseR":  32,
+                                                          "elbowL":  62,
+                                                          "elbowR":  96,
+                                                          "fingersL":  -0.85,
+                                                          "fingersR":  -0.3,
+                                                          "headPitch":  4,
+                                                          "headTilt":  9,
+                                                          "headYaw":  10,
+                                                          "torsoPitch":  -2,
+                                                          "torsoTilt":  8,
+                                                          "torsoYaw":  -10
+                                                      }
+                                       },
+                                       {
+                                           "ms":  3400,
+                                           "values":  {
+                                                          "armOutR":  40,
+                                                          "armRaiseL":  32,
+                                                          "armRaiseR":  78,
+                                                          "elbowL":  96,
+                                                          "elbowR":  62,
+                                                          "fingersL":  -0.3,
+                                                          "fingersR":  -0.85,
+                                                          "headPitch":  4,
+                                                          "headTilt":  -9,
+                                                          "headYaw":  -10,
+                                                          "torsoTilt":  -8,
+                                                          "torsoYaw":  10
+                                                      }
+                                       },
+                                       {
+                                           "ms":  3900,
+                                           "values":  {
+                                                          "armOutR":  38,
+                                                          "armRaiseL":  18,
+                                                          "armRaiseR":  52,
+                                                          "elbowL":  40,
+                                                          "elbowR":  95,
+                                                          "fingersR":  -0.9,
+                                                          "gazeY":  -7,
+                                                          "headPitch":  6,
+                                                          "headTilt":  8,
+                                                          "headYaw":  0,
+                                                          "shoulderL":  4,
+                                                          "shoulderR":  10,
+                                                          "torsoPitch":  0,
+                                                          "torsoTilt":  2,
+                                                          "torsoYaw":  0,
+                                                          "wristWaveR":  18
+                                                      }
+                                       }
+                                   ]
+                    },
+                    {
+                        "id":  "웃긴 표정",
+                        "name":  "웃긴 표정",
+                        "frames":  [
+                                       {
+                                           "ms":  420,
+                                           "values":  {
+                                                          "brow_lowerer_r":  0.65,
+                                                          "cheek_puff_l":  0.95,
+                                                          "cheek_puff_r":  0.95,
+                                                          "gazeX":  14,
+                                                          "gazeY":  4,
+                                                          "headTilt":  -10,
+                                                          "lid_tightener_r":  0.55,
+                                                          "lip_pressor_l":  0.45,
+                                                          "lip_pressor_r":  0.45,
+                                                          "outer_brow_raiser_l":  0.95,
+                                                          "upper_lid_raiser_l":  0.65
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1150,
+                                           "values":  {
+                                                          "cheek_puff_l":  0.95,
+                                                          "cheek_puff_r":  0.95,
+                                                          "gazeX":  -14,
+                                                          "headTilt":  -12
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1580,
+                                           "values":  {
+                                                          "brow_lowerer_r":  0.35,
+                                                          "cheek_puff_l":  0,
+                                                          "cheek_puff_r":  0,
+                                                          "cheek_raiser_r":  0.6,
+                                                          "eyes_closed_r":  0.95,
+                                                          "gazeX":  0,
+                                                          "gazeY":  -4,
+                                                          "headTilt":  14,
+                                                          "jaw_drop":  0.46,
+                                                          "lid_tightener_r":  0,
+                                                          "lip_corner_puller_l":  0.55,
+                                                          "lip_pressor_l":  0,
+                                                          "lip_pressor_r":  0,
+                                                          "lower_lip_depressor_l":  0.35,
+                                                          "lower_lip_depressor_r":  0.35,
+                                                          "nose_wrinkler_l":  0.55,
+                                                          "nose_wrinkler_r":  0.55,
+                                                          "outer_brow_raiser_l":  0.9,
+                                                          "tongue_left":  0.45,
+                                                          "tongue_out":  0.95,
+                                                          "upper_lid_raiser_l":  0.75
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2480,
+                                           "values":  {
+                                                          "headTilt":  16,
+                                                          "tongue_left":  0,
+                                                          "tongue_out":  0.95,
+                                                          "tongue_right":  0.45
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2900,
+                                           "values":  {
+                                                          "brow_lowerer_r":  0,
+                                                          "cheek_raiser_r":  0,
+                                                          "eyes_closed_r":  0,
+                                                          "gazeY":  12,
+                                                          "headPitch":  -5,
+                                                          "headTilt":  -11,
+                                                          "inner_brow_raiser_l":  0.85,
+                                                          "inner_brow_raiser_r":  0.85,
+                                                          "jaw_drop":  0.14,
+                                                          "lip_corner_puller_l":  0,
+                                                          "lip_funneler_lb":  0.75,
+                                                          "lip_funneler_lt":  0.75,
+                                                          "lip_funneler_rb":  0.75,
+                                                          "lip_funneler_rt":  0.75,
+                                                          "lip_pucker_l":  0.92,
+                                                          "lip_pucker_r":  0.92,
+                                                          "lower_lip_depressor_l":  0,
+                                                          "lower_lip_depressor_r":  0,
+                                                          "nose_wrinkler_l":  0,
+                                                          "nose_wrinkler_r":  0,
+                                                          "outer_brow_raiser_l":  0.65,
+                                                          "outer_brow_raiser_r":  0.65,
+                                                          "tongue_out":  0,
+                                                          "tongue_right":  0,
+                                                          "upper_lid_raiser_l":  0.95,
+                                                          "upper_lid_raiser_r":  0.95
+                                                      }
+                                       },
+                                       {
+                                           "ms":  3680,
+                                           "values":  {
+                                                          "gazeX":  12,
+                                                          "gazeY":  10,
+                                                          "headTilt":  -13
+                                                      }
+                                       },
+                                       {
+                                           "ms":  4150,
+                                           "values":  {
+                                                          "gazeX":  0,
+                                                          "gazeY":  -5,
+                                                          "headPitch":  4,
+                                                          "headTilt":  5,
+                                                          "inner_brow_raiser_l":  0,
+                                                          "inner_brow_raiser_r":  0,
+                                                          "jaw_drop":  0.12,
+                                                          "lip_corner_puller_l":  0.75,
+                                                          "lip_corner_puller_r":  0.75,
+                                                          "lip_funneler_lb":  0,
+                                                          "lip_funneler_lt":  0,
+                                                          "lip_funneler_rb":  0,
+                                                          "lip_funneler_rt":  0,
+                                                          "lip_pucker_l":  0,
+                                                          "lip_pucker_r":  0,
+                                                          "outer_brow_raiser_l":  0.25,
+                                                          "outer_brow_raiser_r":  0.25,
+                                                          "upper_lid_raiser_l":  0.2,
+                                                          "upper_lid_raiser_r":  0.2
+                                                      }
+                                       }
+                                   ]
+                    },
+                    {
+                        "id":  "가로세로 춤",
+                        "name":  "가로세로 춤",
+                        "frames":  [
+                                       {
+                                           "ms":  340,
+                                           "values":  {
+                                                          "armOutL":  16,
+                                                          "armOutR":  12,
+                                                          "armRaiseL":  42,
+                                                          "armRaiseR":  72,
+                                                          "armTwistL":  -24,
+                                                          "armTwistR":  -38,
+                                                          "elbowL":  102,
+                                                          "elbowR":  108,
+                                                          "fingersL":  -0.92,
+                                                          "fingersR":  -0.92,
+                                                          "gazeY":  -6,
+                                                          "headTilt":  7,
+                                                          "headYaw":  -12,
+                                                          "shoulderL":  4,
+                                                          "shoulderR":  12,
+                                                          "torsoTilt":  -5,
+                                                          "torsoYaw":  8,
+                                                          "wristBendL":  -10,
+                                                          "wristBendR":  28,
+                                                          "wristTwistL":  -15,
+                                                          "wristTwistR":  -40
+                                                      }
+                                       },
+                                       {
+                                           "ms":  720,
+                                           "values":  {
+                                                          "armOutL":  12,
+                                                          "armOutR":  16,
+                                                          "armRaiseL":  72,
+                                                          "armRaiseR":  42,
+                                                          "armTwistL":  -38,
+                                                          "armTwistR":  -24,
+                                                          "elbowL":  108,
+                                                          "elbowR":  102,
+                                                          "headTilt":  -7,
+                                                          "headYaw":  12,
+                                                          "shoulderL":  12,
+                                                          "shoulderR":  4,
+                                                          "torsoTilt":  5,
+                                                          "torsoYaw":  -8,
+                                                          "wristBendL":  28,
+                                                          "wristBendR":  -10,
+                                                          "wristTwistL":  -40,
+                                                          "wristTwistR":  -15
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1100,
+                                           "values":  {
+                                                          "armOutL":  -10,
+                                                          "armOutR":  30,
+                                                          "armRaiseL":  52,
+                                                          "armRaiseR":  52,
+                                                          "armTwistL":  -34,
+                                                          "armTwistR":  12,
+                                                          "elbowL":  106,
+                                                          "elbowR":  96,
+                                                          "headTilt":  4,
+                                                          "headYaw":  -16,
+                                                          "torsoYaw":  12,
+                                                          "wristBendL":  18,
+                                                          "wristBendR":  18
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1480,
+                                           "values":  {
+                                                          "armOutL":  30,
+                                                          "armOutR":  -10,
+                                                          "armRaiseL":  52,
+                                                          "armRaiseR":  52,
+                                                          "armTwistL":  12,
+                                                          "armTwistR":  -34,
+                                                          "elbowL":  96,
+                                                          "elbowR":  106,
+                                                          "headTilt":  -4,
+                                                          "headYaw":  16,
+                                                          "torsoYaw":  -12
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1860,
+                                           "values":  {
+                                                          "armOutL":  26,
+                                                          "armOutR":  26,
+                                                          "armRaiseL":  76,
+                                                          "armRaiseR":  76,
+                                                          "armTwistL":  -16,
+                                                          "armTwistR":  -16,
+                                                          "elbowL":  96,
+                                                          "elbowR":  96,
+                                                          "headPitch":  -6,
+                                                          "headTilt":  0,
+                                                          "headYaw":  0,
+                                                          "shoulderL":  12,
+                                                          "shoulderR":  12,
+                                                          "torsoPitch":  -4,
+                                                          "torsoTilt":  0,
+                                                          "torsoYaw":  0,
+                                                          "wristBendL":  0,
+                                                          "wristBendR":  0
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2240,
+                                           "values":  {
+                                                          "armOutL":  22,
+                                                          "armOutR":  22,
+                                                          "armRaiseL":  34,
+                                                          "armRaiseR":  34,
+                                                          "elbowL":  112,
+                                                          "elbowR":  112,
+                                                          "headPitch":  8,
+                                                          "shoulderL":  0,
+                                                          "shoulderR":  0,
+                                                          "torsoPitch":  5
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2620,
+                                           "values":  {
+                                                          "armOutL":  16,
+                                                          "armOutR":  12,
+                                                          "armRaiseL":  42,
+                                                          "armRaiseR":  74,
+                                                          "armTwistL":  -24,
+                                                          "armTwistR":  -38,
+                                                          "elbowL":  102,
+                                                          "elbowR":  108,
+                                                          "headPitch":  2,
+                                                          "headTilt":  8,
+                                                          "headYaw":  -14,
+                                                          "shoulderL":  4,
+                                                          "shoulderR":  12,
+                                                          "torsoPitch":  0,
+                                                          "torsoTilt":  -5,
+                                                          "torsoYaw":  9,
+                                                          "wristBendL":  -10,
+                                                          "wristBendR":  28
+                                                      }
+                                       },
+                                       {
+                                           "ms":  3000,
+                                           "values":  {
+                                                          "armOutL":  12,
+                                                          "armOutR":  16,
+                                                          "armRaiseL":  74,
+                                                          "armRaiseR":  42,
+                                                          "armTwistL":  -38,
+                                                          "armTwistR":  -24,
+                                                          "elbowL":  108,
+                                                          "elbowR":  102,
+                                                          "headTilt":  -8,
+                                                          "headYaw":  14,
+                                                          "shoulderL":  12,
+                                                          "shoulderR":  4,
+                                                          "torsoTilt":  5,
+                                                          "torsoYaw":  -9,
+                                                          "wristBendL":  28,
+                                                          "wristBendR":  -10
+                                                      }
+                                       },
+                                       {
+                                           "ms":  3450,
+                                           "values":  {
+                                                          "armOutL":  18,
+                                                          "armOutR":  20,
+                                                          "armRaiseL":  24,
+                                                          "armRaiseR":  64,
+                                                          "armTwistL":  0,
+                                                          "armTwistR":  -22,
+                                                          "elbowL":  55,
+                                                          "elbowR":  108,
+                                                          "fingersL":  -0.5,
+                                                          "fingersR":  -0.9,
+                                                          "gazeY":  -6,
+                                                          "headPitch":  4,
+                                                          "headTilt":  9,
+                                                          "headYaw":  0,
+                                                          "shoulderL":  2,
+                                                          "shoulderR":  10,
+                                                          "torsoTilt":  3,
+                                                          "torsoYaw":  4,
+                                                          "wristBendL":  0,
+                                                          "wristBendR":  12
+                                                      }
+                                       }
+                                   ]
+                    },
+                    {
+                        "id":  "가로세로 춤 v2",
+                        "name":  "가로세로 춤 v2",
+                        "frames":  [
+                                       {
+                                           "ms":  360,
+                                           "values":  {
+                                                          "armOutL":  24,
+                                                          "armOutR":  28,
+                                                          "armRaiseL":  32,
+                                                          "armRaiseR":  58,
+                                                          "armTwistL":  -10,
+                                                          "armTwistR":  -12,
+                                                          "elbowL":  90,
+                                                          "elbowR":  94,
+                                                          "fingersL":  -0.9,
+                                                          "fingersR":  -0.9,
+                                                          "gazeY":  -6,
+                                                          "headTilt":  7,
+                                                          "headYaw":  -10,
+                                                          "shoulderL":  4,
+                                                          "shoulderR":  10,
+                                                          "torsoTilt":  -5,
+                                                          "torsoYaw":  8,
+                                                          "wristBendL":  -8,
+                                                          "wristBendR":  24,
+                                                          "wristTwistL":  -10,
+                                                          "wristTwistR":  -28
+                                                      }
+                                       },
+                                       {
+                                           "ms":  740,
+                                           "values":  {
+                                                          "armOutL":  28,
+                                                          "armOutR":  24,
+                                                          "armRaiseL":  58,
+                                                          "armRaiseR":  32,
+                                                          "armTwistL":  -12,
+                                                          "armTwistR":  -10,
+                                                          "elbowL":  94,
+                                                          "elbowR":  90,
+                                                          "headTilt":  -7,
+                                                          "headYaw":  10,
+                                                          "shoulderL":  10,
+                                                          "shoulderR":  4,
+                                                          "torsoTilt":  5,
+                                                          "torsoYaw":  -8,
+                                                          "wristBendL":  24,
+                                                          "wristBendR":  -8,
+                                                          "wristTwistL":  -28,
+                                                          "wristTwistR":  -10
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1120,
+                                           "values":  {
+                                                          "armOutL":  14,
+                                                          "armOutR":  38,
+                                                          "armRaiseL":  34,
+                                                          "armRaiseR":  40,
+                                                          "armTwistL":  -16,
+                                                          "armTwistR":  14,
+                                                          "elbowL":  90,
+                                                          "elbowR":  84,
+                                                          "headTilt":  4,
+                                                          "headYaw":  -14,
+                                                          "torsoYaw":  10,
+                                                          "wristBendL":  14,
+                                                          "wristBendR":  14
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1500,
+                                           "values":  {
+                                                          "armOutL":  38,
+                                                          "armOutR":  14,
+                                                          "armRaiseL":  40,
+                                                          "armRaiseR":  34,
+                                                          "armTwistL":  14,
+                                                          "armTwistR":  -16,
+                                                          "elbowL":  84,
+                                                          "elbowR":  90,
+                                                          "headTilt":  -4,
+                                                          "headYaw":  14,
+                                                          "torsoYaw":  -10
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1880,
+                                           "values":  {
+                                                          "armOutL":  32,
+                                                          "armOutR":  32,
+                                                          "armRaiseL":  56,
+                                                          "armRaiseR":  56,
+                                                          "armTwistL":  -6,
+                                                          "armTwistR":  -6,
+                                                          "elbowL":  88,
+                                                          "elbowR":  88,
+                                                          "headPitch":  -4,
+                                                          "headTilt":  0,
+                                                          "headYaw":  0,
+                                                          "shoulderL":  10,
+                                                          "shoulderR":  10,
+                                                          "torsoPitch":  -3,
+                                                          "torsoTilt":  0,
+                                                          "torsoYaw":  0,
+                                                          "wristBendL":  0,
+                                                          "wristBendR":  0
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2260,
+                                           "values":  {
+                                                          "armOutL":  26,
+                                                          "armOutR":  26,
+                                                          "armRaiseL":  24,
+                                                          "armRaiseR":  24,
+                                                          "elbowL":  98,
+                                                          "elbowR":  98,
+                                                          "headPitch":  7,
+                                                          "shoulderL":  0,
+                                                          "shoulderR":  0,
+                                                          "torsoPitch":  4
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2640,
+                                           "values":  {
+                                                          "armOutL":  24,
+                                                          "armOutR":  28,
+                                                          "armRaiseL":  32,
+                                                          "armRaiseR":  58,
+                                                          "armTwistL":  -10,
+                                                          "armTwistR":  -12,
+                                                          "elbowL":  90,
+                                                          "elbowR":  94,
+                                                          "headPitch":  2,
+                                                          "headTilt":  7,
+                                                          "headYaw":  -12,
+                                                          "shoulderL":  4,
+                                                          "shoulderR":  10,
+                                                          "torsoPitch":  0,
+                                                          "torsoTilt":  -5,
+                                                          "torsoYaw":  8,
+                                                          "wristBendL":  -8,
+                                                          "wristBendR":  24
+                                                      }
+                                       },
+                                       {
+                                           "ms":  3020,
+                                           "values":  {
+                                                          "armOutL":  28,
+                                                          "armOutR":  24,
+                                                          "armRaiseL":  58,
+                                                          "armRaiseR":  32,
+                                                          "armTwistL":  -12,
+                                                          "armTwistR":  -10,
+                                                          "elbowL":  94,
+                                                          "elbowR":  90,
+                                                          "headTilt":  -7,
+                                                          "headYaw":  12,
+                                                          "shoulderL":  10,
+                                                          "shoulderR":  4,
+                                                          "torsoTilt":  5,
+                                                          "torsoYaw":  -8,
+                                                          "wristBendL":  24,
+                                                          "wristBendR":  -8
+                                                      }
+                                       },
+                                       {
+                                           "ms":  3480,
+                                           "values":  {
+                                                          "armOutL":  22,
+                                                          "armOutR":  32,
+                                                          "armRaiseL":  20,
+                                                          "armRaiseR":  52,
+                                                          "armTwistL":  0,
+                                                          "armTwistR":  -6,
+                                                          "elbowL":  48,
+                                                          "elbowR":  90,
+                                                          "fingersL":  -0.4,
+                                                          "fingersR":  -0.9,
+                                                          "gazeY":  -6,
+                                                          "headPitch":  4,
+                                                          "headTilt":  8,
+                                                          "headYaw":  0,
+                                                          "shoulderL":  2,
+                                                          "shoulderR":  8,
+                                                          "torsoTilt":  3,
+                                                          "torsoYaw":  4,
+                                                          "wristBendL":  0,
+                                                          "wristBendR":  10
+                                                      }
+                                       }
+                                   ]
+                    },
+                    {
+                        "id":  "한손 가로세로 춤",
+                        "name":  "한손 가로세로 춤",
+                        "frames":  [
+                                       {
+                                           "ms":  340,
+                                           "values":  {
+                                                          "armOutR":  30,
+                                                          "armRaiseR":  60,
+                                                          "armTwistR":  -10,
+                                                          "elbowR":  94,
+                                                          "fingersR":  -0.92,
+                                                          "gazeY":  -6,
+                                                          "headPitch":  3,
+                                                          "headTilt":  7,
+                                                          "headYaw":  -10,
+                                                          "shoulderR":  10,
+                                                          "torsoTilt":  -4,
+                                                          "torsoYaw":  6,
+                                                          "wristBendR":  24,
+                                                          "wristTwistR":  -30
+                                                      }
+                                       },
+                                       {
+                                           "ms":  700,
+                                           "values":  {
+                                                          "armOutR":  44,
+                                                          "armRaiseR":  60,
+                                                          "armTwistR":  12,
+                                                          "elbowR":  84,
+                                                          "headYaw":  -16,
+                                                          "torsoYaw":  10,
+                                                          "wristBendR":  24
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1060,
+                                           "values":  {
+                                                          "armOutR":  42,
+                                                          "armRaiseR":  32,
+                                                          "armTwistR":  10,
+                                                          "elbowR":  96,
+                                                          "headPitch":  7,
+                                                          "headTilt":  4,
+                                                          "headYaw":  -8,
+                                                          "shoulderR":  2,
+                                                          "torsoPitch":  3,
+                                                          "wristBendR":  8
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1420,
+                                           "values":  {
+                                                          "armOutR":  24,
+                                                          "armRaiseR":  34,
+                                                          "armTwistR":  -14,
+                                                          "elbowR":  98,
+                                                          "headPitch":  5,
+                                                          "headTilt":  -6,
+                                                          "headYaw":  10,
+                                                          "torsoYaw":  -6,
+                                                          "wristBendR":  18
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1780,
+                                           "values":  {
+                                                          "armOutR":  26,
+                                                          "armRaiseR":  62,
+                                                          "armTwistR":  -10,
+                                                          "elbowR":  92,
+                                                          "headPitch":  -2,
+                                                          "headTilt":  6,
+                                                          "headYaw":  -8,
+                                                          "shoulderR":  10,
+                                                          "torsoPitch":  -2,
+                                                          "torsoYaw":  6,
+                                                          "wristBendR":  24
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2140,
+                                           "values":  {
+                                                          "armOutR":  44,
+                                                          "armRaiseR":  62,
+                                                          "armTwistR":  14,
+                                                          "elbowR":  82,
+                                                          "headTilt":  9,
+                                                          "headYaw":  -16,
+                                                          "torsoYaw":  10
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2500,
+                                           "values":  {
+                                                          "armOutR":  42,
+                                                          "armRaiseR":  32,
+                                                          "armTwistR":  10,
+                                                          "elbowR":  96,
+                                                          "headPitch":  8,
+                                                          "headTilt":  3,
+                                                          "headYaw":  -6,
+                                                          "shoulderR":  2,
+                                                          "torsoPitch":  3,
+                                                          "wristBendR":  6
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2880,
+                                           "values":  {
+                                                          "armOutR":  24,
+                                                          "armRaiseR":  34,
+                                                          "armTwistR":  -14,
+                                                          "elbowR":  98,
+                                                          "headPitch":  4,
+                                                          "headTilt":  -7,
+                                                          "headYaw":  10,
+                                                          "torsoPitch":  0,
+                                                          "torsoYaw":  -6,
+                                                          "wristBendR":  18
+                                                      }
+                                       },
+                                       {
+                                           "ms":  3320,
+                                           "values":  {
+                                                          "armOutR":  32,
+                                                          "armRaiseR":  54,
+                                                          "armTwistR":  -6,
+                                                          "elbowR":  90,
+                                                          "fingersR":  -0.9,
+                                                          "gazeY":  -6,
+                                                          "headPitch":  4,
+                                                          "headTilt":  8,
+                                                          "headYaw":  0,
+                                                          "shoulderR":  8,
+                                                          "torsoTilt":  3,
+                                                          "torsoYaw":  3,
+                                                          "wristBendR":  10,
+                                                          "wristTwistR":  -12
+                                                      }
+                                       }
+                                   ]
+                    },
+                    {
+                        "id":  "태권도 지르기",
+                        "name":  "태권도 지르기",
+                        "frames":  [
+                                       {
+                                           "ms":  320,
+                                           "values":  {
+                                                          "armOutL":  14,
+                                                          "armOutR":  14,
+                                                          "armRaiseL":  32,
+                                                          "armRaiseR":  28,
+                                                          "armTwistL":  -10,
+                                                          "armTwistR":  -10,
+                                                          "elbowL":  112,
+                                                          "elbowR":  112,
+                                                          "fingersL":  1,
+                                                          "fingersR":  1,
+                                                          "gazeY":  -5,
+                                                          "headPitch":  3,
+                                                          "headYaw":  10,
+                                                          "hipBounce":  -0.025,
+                                                          "hipSway":  0.03,
+                                                          "shoulderL":  6,
+                                                          "shoulderR":  6,
+                                                          "torsoPitch":  4,
+                                                          "torsoYaw":  -14
+                                                      }
+                                       },
+                                       {
+                                           "ms":  520,
+                                           "values":  {
+                                                          "armOutR":  6,
+                                                          "armRaiseR":  88,
+                                                          "armTwistR":  0,
+                                                          "elbowR":  8,
+                                                          "headYaw":  0,
+                                                          "hipBounce":  -0.032,
+                                                          "hipSway":  -0.035,
+                                                          "shoulderR":  10,
+                                                          "torsoPitch":  6,
+                                                          "torsoYaw":  22
+                                                      }
+                                       },
+                                       {
+                                           "ms":  760,
+                                           "values":  {
+                                                          "armOutR":  14,
+                                                          "armRaiseR":  26,
+                                                          "elbowR":  114,
+                                                          "hipBounce":  -0.02,
+                                                          "torsoYaw":  6
+                                                      }
+                                       },
+                                       {
+                                           "ms":  980,
+                                           "values":  {
+                                                          "armOutL":  6,
+                                                          "armRaiseL":  88,
+                                                          "armTwistL":  0,
+                                                          "elbowL":  8,
+                                                          "hipBounce":  -0.032,
+                                                          "hipSway":  0.035,
+                                                          "shoulderL":  10,
+                                                          "torsoPitch":  6,
+                                                          "torsoYaw":  -22
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1220,
+                                           "values":  {
+                                                          "armOutL":  14,
+                                                          "armRaiseL":  26,
+                                                          "elbowL":  114,
+                                                          "hipBounce":  -0.02,
+                                                          "torsoYaw":  -6
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1420,
+                                           "values":  {
+                                                          "armOutR":  6,
+                                                          "armRaiseR":  92,
+                                                          "elbowR":  6,
+                                                          "hipBounce":  -0.035,
+                                                          "hipSway":  -0.038,
+                                                          "shoulderR":  12,
+                                                          "torsoPitch":  7,
+                                                          "torsoYaw":  24
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1640,
+                                           "values":  {
+                                                          "armOutL":  6,
+                                                          "armOutR":  14,
+                                                          "armRaiseL":  92,
+                                                          "armRaiseR":  26,
+                                                          "elbowL":  6,
+                                                          "elbowR":  114,
+                                                          "hipBounce":  -0.035,
+                                                          "hipSway":  0.038,
+                                                          "shoulderL":  12,
+                                                          "torsoYaw":  -24
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1940,
+                                           "values":  {
+                                                          "armOutL":  18,
+                                                          "armOutR":  18,
+                                                          "armRaiseL":  42,
+                                                          "armRaiseR":  42,
+                                                          "elbowL":  98,
+                                                          "elbowR":  98,
+                                                          "hipBounce":  -0.015,
+                                                          "hipSway":  0,
+                                                          "torsoPitch":  2,
+                                                          "torsoYaw":  0
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2400,
+                                           "values":  {
+                                                          "armOutL":  12,
+                                                          "armOutR":  12,
+                                                          "armRaiseL":  20,
+                                                          "armRaiseR":  20,
+                                                          "elbowL":  45,
+                                                          "elbowR":  45,
+                                                          "fingersL":  -0.4,
+                                                          "fingersR":  -0.4,
+                                                          "headTilt":  6,
+                                                          "hipBounce":  0,
+                                                          "torsoPitch":  0
+                                                      }
+                                       }
+                                   ]
+                    },
+                    {
+                        "id":  "박수",
+                        "name":  "박수",
+                        "frames":  [
+                                       {
+                                           "ms":  320,
+                                           "values":  {
+                                                          "armOutL":  16,
+                                                          "armOutR":  16,
+                                                          "armRaiseL":  42,
+                                                          "armRaiseR":  42,
+                                                          "armTwistL":  -10,
+                                                          "armTwistR":  -10,
+                                                          "elbowL":  74,
+                                                          "elbowR":  74,
+                                                          "fingersL":  -0.55,
+                                                          "fingersR":  -0.55,
+                                                          "headTilt":  4,
+                                                          "wristTwistL":  16,
+                                                          "wristTwistR":  16
+                                                      }
+                                       },
+                                       {
+                                           "ms":  520,
+                                           "values":  {
+                                                          "armOutL":  -6,
+                                                          "armOutR":  -6,
+                                                          "armRaiseL":  44,
+                                                          "armRaiseR":  44,
+                                                          "armTwistL":  -36,
+                                                          "armTwistR":  -36,
+                                                          "elbowL":  74,
+                                                          "elbowR":  74,
+                                                          "hipBounce":  -0.012,
+                                                          "torsoPitch":  2
+                                                      }
+                                       },
+                                       {
+                                           "ms":  740,
+                                           "values":  {
+                                                          "armOutL":  15,
+                                                          "armOutR":  15,
+                                                          "armRaiseL":  41,
+                                                          "armRaiseR":  41,
+                                                          "armTwistL":  -12,
+                                                          "armTwistR":  -12,
+                                                          "headTilt":  -4,
+                                                          "hipBounce":  0,
+                                                          "torsoPitch":  0
+                                                      }
+                                       },
+                                       {
+                                           "ms":  940,
+                                           "values":  {
+                                                          "armOutL":  -6,
+                                                          "armOutR":  -6,
+                                                          "armRaiseL":  44,
+                                                          "armRaiseR":  44,
+                                                          "armTwistL":  -36,
+                                                          "armTwistR":  -36,
+                                                          "hipBounce":  -0.012,
+                                                          "torsoPitch":  2
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1160,
+                                           "values":  {
+                                                          "armOutL":  15,
+                                                          "armOutR":  15,
+                                                          "armRaiseL":  41,
+                                                          "armRaiseR":  41,
+                                                          "armTwistL":  -12,
+                                                          "armTwistR":  -12,
+                                                          "headTilt":  4,
+                                                          "hipBounce":  0,
+                                                          "torsoPitch":  0
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1360,
+                                           "values":  {
+                                                          "armOutL":  -6,
+                                                          "armOutR":  -6,
+                                                          "armRaiseL":  44,
+                                                          "armRaiseR":  44,
+                                                          "armTwistL":  -36,
+                                                          "armTwistR":  -36,
+                                                          "hipBounce":  -0.012,
+                                                          "torsoPitch":  2
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1580,
+                                           "values":  {
+                                                          "armOutL":  15,
+                                                          "armOutR":  15,
+                                                          "armRaiseL":  41,
+                                                          "armRaiseR":  41,
+                                                          "armTwistL":  -12,
+                                                          "armTwistR":  -12,
+                                                          "headTilt":  -3,
+                                                          "hipBounce":  0,
+                                                          "torsoPitch":  0
+                                                      }
+                                       },
+                                       {
+                                           "ms":  1780,
+                                           "values":  {
+                                                          "armOutL":  -6,
+                                                          "armOutR":  -6,
+                                                          "armRaiseL":  44,
+                                                          "armRaiseR":  44,
+                                                          "armTwistL":  -36,
+                                                          "armTwistR":  -36,
+                                                          "hipBounce":  -0.012,
+                                                          "torsoPitch":  2
+                                                      }
+                                       },
+                                       {
+                                           "ms":  2100,
+                                           "values":  {
+                                                          "armOutL":  10,
+                                                          "armOutR":  10,
+                                                          "armRaiseL":  24,
+                                                          "armRaiseR":  24,
+                                                          "armTwistL":  -6,
+                                                          "armTwistR":  -6,
+                                                          "elbowL":  46,
+                                                          "elbowR":  46,
+                                                          "headTilt":  2,
+                                                          "hipBounce":  0,
+                                                          "torsoPitch":  0
+                                                      }
+                                       }
+                                   ]
+                    }
+                ],
+    "current":  {
+                    "base":  "ingrid",
+                    "color":  "grey",
+                    "shape":  {
+                                  "blush":  0.08,
+                                  "browHeight":  0.06,
+                                  "cheekbones":  0.06,
+                                  "cheeks":  0.04,
+                                  "chinWidth":  -0.1,
+                                  "eyeSize":  0.18,
+                                  "eyeTilt":  0.08,
+                                  "faceWidth":  -0.08,
+                                  "jawWidth":  -0.14,
+                                  "lipGloss":  0.25,
+                                  "lipTint":  0.18,
+                                  "lowerLip":  0.08,
+                                  "noseBridge":  0.12,
+                                  "noseWidth":  -0.08,
+                                  "shine":  0.75,
+                                  "softness":  1.1,
+                                  "tone":  0.12,
+                                  "upperLip":  0.05,
+                                  "warmth":  -0.08,
+                                  "wrinkles":  0.25,
+                                  "hairLength":  1.05,
+                                  "hairSoftness":  0.86,
+                                  "hairShine":  0.86,
+                                  "hairCurl":  0.45,
+                                  "hairVolume":  0.62
+                              },
+                    "eyes":  "greyblue",
+                    "hair":  "medium",
+                    "clothes":  {
+                                    "topColor":  "#1d5fa7",
+                                    "bottomColor":  "#1d5fa7",
+                                    "bottom":  "swimshorts",
+                                    "top":  "swimtop",
+                                    "shoes":  "none"
+                                },
+                    "name":  "엘리"
+                }
+}

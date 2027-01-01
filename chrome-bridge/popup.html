@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<style>
+  body { font-family: "Pretendard", "Malgun Gothic", sans-serif; width: 344px; margin: 0; padding: 14px; background: #f7f7fc; color: #262836; }
+  h1 { font-size: 16px; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; }
+  .badge { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: #ececf4; color: #66687c; font-weight: 600; }
+  .badge.on { background: #e4f8ef; color: #147d56; }
+  .card { background: #fff; border: 1px solid #e6e5f2; border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+  label { display: block; font-size: 12px; color: #696d80; margin-bottom: 5px; font-weight: 600; }
+  input[type=text], select { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #dcdbe8; border-radius: 10px; font-size: 12.5px; margin-bottom: 8px; background: #fafafd; color: #262836; }
+  button { width: 100%; border: 0; border-radius: 11px; padding: 9.5px 12px; font-size: 12.5px; font-weight: 600; cursor: pointer; margin-bottom: 7px; transition: opacity .15s; }
+  button:last-child { margin-bottom: 0; }
+  .btnRow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px; }
+  .btnRow button { margin-bottom: 0; }
+  .primary { background: #7252e8; color: #fff; }
+  .primary:hover { background: #5d40d2; }
+  .minor { background: #f1edff; color: #5f42d4; }
+  .minor:hover { background: #e5ddff; }
+  .ghost { background: #f2f2f7; color: #5a5d72; }
+  .ghost:hover { background: #e7e7f0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; font-size: 12.5px; }
+  .row:last-of-type { margin-bottom: 0; }
+  .boundTag { font-size: 11.5px; padding: 6px 9px; border-radius: 9px; background: #f3f0ff; color: #583bc9; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .boundTag span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .boundTag button { width: auto; padding: 3px 8px; font-size: 11px; margin: 0; border-radius: 7px; }
+  .hint { font-size: 11px; color: #747889; line-height: 1.48; margin: 6px 0 0; }
+  #log { font-size: 11.5px; color: #55576b; background: #f4f4fa; padding: 7px 9px; border-radius: 9px; word-break: break-all; }
+</style>
+</head>
+<body>
+  <h1><span>Momo Web AI Bridge</span><span id="status" class="badge">확인 중…</span></h1>
+
+  <div class="card">
+    <label for="tabSelect">연동할 웹 채팅창 선택 (모든 사이트 지원)</label>
+    <select id="tabSelect"></select>
+    <div id="boundBox" class="boundTag" style="display:none">
+      <span id="boundLabel">연결됨</span>
+      <button id="unbindBtn" class="ghost">해제</button>
+    </div>
+    <button id="bindPromptBtn" class="primary">✨ 선택한 탭 연결 + 아바타 규칙 넣기</button>
+    <div class="btnRow">
+      <button id="bindOnlyBtn" class="minor">🔗 이 탭만 연결</button>
+      <button id="copyBtn" class="minor">📋 규칙만 복사</button>
+    </div>
+    <p class="hint">DeepSeek, ChatGPT, Claude, Gemini, Grok, Poe, Character.AI 등 열려 있는 어떤 웹 채팅창이든 선택해 연결할 수 있습니다.</p>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <span>자동 아바타 연동</span>
+      <input type="checkbox" id="enabled" checked>
+    </div>
+    <div class="row">
+      <span>아바타 조종 전용 모드 (외부 AI 자체 음성용)</span>
+      <input type="checkbox" id="avatarOnly">
+    </div>
+    <p class="hint" style="margin-bottom:8px">음성 대화를 자체 지원하는 AI를 쓸 때 켜면, 모모 마이크·TTS 없이 아바타 표정·동작·외모만 깔끔하게 연동됩니다.</p>
+    <button id="testBtn" class="ghost">👋 모모 손 흔들기 테스트</button>
+  </div>
+
+  <div class="card">
+    <label for="serverUrl">모모 웹 서비스 주소 (로컬 · LAN · 외부 웹)</label>
+    <input type="text" id="serverUrl" value="http://127.0.0.1:10000" placeholder="https://192.168.0.27:10000 또는 http://127.0.0.1:10000">
+    <label for="roomInput">방 코드 (선택 · 여러 PC 동시 사용 시 구분)</label>
+    <input type="text" id="roomInput" value="" placeholder="비워두면 기본 방 (예: desk2)">
+    <div class="btnRow">
+      <button id="detectUrl" class="minor">🔍 열린 모모 자동 감지</button>
+      <button id="saveUrl" class="primary">저장 · 연결 확인</button>
+    </div>
+    <p class="hint">다른 PC에서 모모 웹을 열어두고 [자동 감지]를 누르면 주소가 바로 채워집니다. HTTPS 경고창이 뜨면 모모 탭에서 1회 "고급 → 이동"을 눌러 주세요.</p>
+  </div>
+
+  <div id="log">아직 수신된 명령이 없어요.</div>
+  <script src="popup.js"></script>
+</body>
+</html>

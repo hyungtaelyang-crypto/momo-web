@@ -1,0 +1,349 @@
+// Real-time Web Audio formant-aware lip-sync analyzer + Local Supertonic 3 Neural TTS (F1-F5, M1-M5) + Browser fallback.
+const clamp01=v=>v<0?0:v>1?1:v;
+const smoothTo=(cur,target,dt,attack,release)=>{
+ const tau=target>cur?attack:release;
+ return cur+(target-cur)*(1-Math.exp(-dt/Math.max(.004,tau)));
+};
+
+export function createLiveState(){
+ return {noiseFloor:.02,energy:0,open:0,round:0,wide:0,seal:0,emphasis:0,silentFor:1,speaking:false,level:0};
+}
+
+export function analyzeFeatures(rms,f1,f2Low,f2High,sib,prev=createLiveState(),dt=1/60,gain=.85){
+ const step=Math.min(.1,Math.max(.004,dt));
+ const voiceSpec=f1*.46+f2Low*.3+f2High*.24;
+ const rawLevel=Math.min(1.4,(rms*4.6*.64+voiceSpec*.82*.36)*gain);
+ const floorAlpha=rawLevel<prev.noiseFloor+.035?1-Math.exp(-step*1.5):1-Math.exp(-step*.07);
+ const noiseFloor=Math.min(.14,Math.max(.008,prev.noiseFloor+(rawLevel-prev.noiseFloor)*floorAlpha));
+ const gate=noiseFloor+.032;
+ const above=Math.max(0,(rawLevel-gate)/(.52+noiseFloor));
+ const energy=clamp01(Math.pow(above,.9));
+ const onset=Math.max(0,energy-prev.energy);
+ const openTarget=Math.min(.42,energy*.34+onset*.2+(energy>.06?f1*.06:0));
+ const open=smoothTo(prev.open,openTarget,step,.024,.065);
+ const tot=f1+f2Low+f2High+.001;
+ const colorScale=Math.min(1,energy*1.5);
+ const roundTarget=energy>.04?clamp01(((f2Low*1.2+f1*.32)-f2High*1.05)/tot*1.4)*colorScale*.72:0;
+ const wideTarget=energy>.04?clamp01(((f2High*1.25+sib*.5)-f2Low*.72)/tot*1.45)*colorScale*.68:0;
+ const round=smoothTo(prev.round,roundTarget,step,.032,.085);
+ const wide=smoothTo(prev.wide,wideTarget,step,.032,.085);
+ const silentFor=energy>.04||open>.03?0:prev.silentFor+step;
+ const speaking=silentFor<.28;
+ const sealTarget=energy<.05&&silentFor<.22?.52*(1-silentFor/.22):0;
+ const seal=smoothTo(prev.seal,sealTarget,step,.028,.09);
+ const emphTarget=clamp01((energy-.18)*1.35+onset*.55);
+ const emphasis=smoothTo(prev.emphasis,emphTarget,step,.075,.34);
+ const level=smoothTo(prev.level,energy,step,.03,.12);
+ return {noiseFloor,energy,open,round,wide,seal,emphasis,silentFor,speaking,level};
+}
+
+export function analyzeSpeechFrame(timeData,freqData,sampleRate,prev=createLiveState(),dt=1/60,gain=.85){
+ let sumSq=0;
+ for(let i=0;i<timeData.length;i++){const x=(timeData[i]-128)/128;sumSq+=x*x}
+ const rms=Math.sqrt(sumSq/Math.max(1,timeData.length));
+ const hzPerBin=sampleRate/(freqData.length*2);
+ const band=(lo,hi)=>{
+  const a=Math.max(1,Math.floor(lo/hzPerBin)),b=Math.min(freqData.length-1,Math.ceil(hi/hzPerBin));
+  if(b<a)return 0;
+  let s=0;for(let i=a;i<=b;i++)s+=freqData[i];
+  return s/((b-a+1)*255);
+ };
+ return analyzeFeatures(rms,band(220,760),band(760,1450),band(1750,3400),band(3800,7600),prev,dt,gain);
+}
+
+// 10 distinct local Supertonic 3 human Korean neural voices + 8 Gemini-compatible character aliases
+export const WEB_TTS_PRESETS={
+ F1:{label:'F1 · 차분하고 또렷한 여성 (자연음)',gender:'female',supertonic:'F1',gemini:'Kore',pitch:1.00,rate:1.00},
+ F2:{label:'F2 · 따뜻하고 밝은 여성 (자연음)',gender:'female',supertonic:'F2',gemini:'Aoede',pitch:1.00,rate:1.02},
+ F3:{label:'F3 · 생기 있고 경쾌한 여성 (자연음)',gender:'female',supertonic:'F3',gemini:'Zephyr',pitch:1.00,rate:1.04},
+ F4:{label:'F4 · 부드럽고 나긋한 여성 (자연음)',gender:'female',supertonic:'F4',gemini:'Leda',pitch:1.00,rate:.97},
+ F5:{label:'F5 · 성숙하고 지적인 여성 (자연음)',gender:'female',supertonic:'F5',gemini:'Kore',pitch:1.00,rate:.98},
+ M1:{label:'M1 · 밝고 친근한 남성 (자연음)',gender:'male',supertonic:'M1',gemini:'Puck',pitch:1.00,rate:1.02},
+ M2:{label:'M2 · 차분한 저음 남성 (자연음)',gender:'male',supertonic:'M2',gemini:'Charon',pitch:1.00,rate:.96},
+ M3:{label:'M3 · 힘 있고 당당한 남성 (자연음)',gender:'male',supertonic:'M3',gemini:'Fenrir',pitch:1.00,rate:1.00},
+ M4:{label:'M4 · 안정적이고 따뜻한 남성 (자연음)',gender:'male',supertonic:'M4',gemini:'Orus',pitch:1.00,rate:.98},
+ M5:{label:'M5 · 젊은 캐주얼 남성 (자연음)',gender:'male',supertonic:'M5',gemini:'Puck',pitch:1.00,rate:1.04},
+ Aoede:{label:'Aoede · 따뜻하고 밝은 여성 (F2)',gender:'female',supertonic:'F2',gemini:'Aoede',pitch:1.02,rate:1.02},
+ Kore:{label:'Kore · 차분하고 또렷한 여성 (F1)',gender:'female',supertonic:'F1',gemini:'Kore',pitch:1.00,rate:1.00},
+ Leda:{label:'Leda · 부드럽고 나긋한 여성 (F4)',gender:'female',supertonic:'F4',gemini:'Leda',pitch:1.00,rate:.96},
+ Zephyr:{label:'Zephyr · 발랄하고 경쾌한 여성 (F3)',gender:'female',supertonic:'F3',gemini:'Zephyr',pitch:1.04,rate:1.05},
+ Puck:{label:'Puck · 밝고 친근한 남성 (M1)',gender:'male',supertonic:'M1',gemini:'Puck',pitch:.92,rate:1.02},
+ Charon:{label:'Charon · 차분한 저음 남성 (M2)',gender:'male',supertonic:'M2',gemini:'Charon',pitch:.84,rate:.95},
+ Fenrir:{label:'Fenrir · 힘 있고 당당한 남성 (M3)',gender:'male',supertonic:'M3',gemini:'Fenrir',pitch:.88,rate:1.00},
+ Orus:{label:'Orus · 안정적인 남성 (M4)',gender:'male',supertonic:'M4',gemini:'Orus',pitch:.90,rate:.98}
+};
+
+export function cleanForSpeech(text){
+ return String(text||'')
+  .replace(/\[MOMO\]\s*((?:(?!\[MOMO\]|\[\/MOMO\])[\s\S])*?)\s*\[\/MOMO\]/gi,(_,inner)=>{
+   const s=String(inner||'').replace(/```(?:json)?[\s\S]*?```/gi,' ');
+   const a=s.indexOf('{'),b=s.lastIndexOf('}');
+   const leftover=(a>=0&&b>a?(s.slice(0,a)+' '+s.slice(b+1)):s).trim();
+   return leftover?(' '+leftover+' '):' ';
+  })
+  .replace(/\[MOMO\]\s*\{[\s\S]*$/gi,' ')
+  .replace(/\[\/?MOMO\]/gi,' ')
+  .replace(/\[([^\]]+)\]\((?:https?:\/\/|www\.)[^)]+\)/gi,'$1')
+  .replace(/https?:\/\/\S+/gi,' ')
+  .replace(/\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Emoji_Modifier}/gu,' ')
+  .replace(/[\u2600-\u27BF\u{1F000}-\u{1FAFF}\uFE0E\uFE0F\u200D\u20E3]/gu,' ')
+  .replace(/[★☆♥♡♪♫♬♩✦✧✩✪✫✬✭✮✯✿❀❁❂❃❄◆◇■□●○▲△▼▽◀◁▶▷※→←↑↓↔↕⇒⇐⇑⇓]/g,' ')
+  .replace(/(?:\^\^+|[\^>][_\-.~]?[\^<]|[:;=]-?[)D(Pp]|<3|\([\s^_~\-><♥♡*]*[\^><♥♡][^\w가-힣()]*\))/g,' ')
+  .replace(/[#*_`~>\[\]]+/g,' ')
+  .replace(/[ \t]+/g,' ')
+  .replace(/\n+/g,'\n')
+  .trim();
+}
+
+export function splitSpeechChunks(text,maxLen=100){
+ const clean=cleanForSpeech(text);
+ if(!clean)return [];
+ const raw=clean.match(/[^.!?\n…]+(?:[.!?\n…]+|$)/g)||[clean];
+ const chunks=[];
+ let buf='';
+ for(const part of raw){
+  const s=part.replace(/\s+/g,' ').trim();
+  if(!s)continue;
+  if(buf&&(buf.length+1+s.length)>maxLen){chunks.push(buf);buf=''}
+  if(s.length>maxLen){
+   if(buf){chunks.push(buf);buf=''}
+   let rest=s;
+   while(rest.length>maxLen){
+    let cut=rest.lastIndexOf(',',maxLen);
+    if(cut<maxLen*.4)cut=rest.lastIndexOf(' ',maxLen);
+    if(cut<maxLen*.4)cut=maxLen;
+    chunks.push(rest.slice(0,cut+1).trim());
+    rest=rest.slice(cut+1).trim();
+   }
+   if(rest)buf=rest;
+  }else{
+   buf=buf?(buf+' '+s):s;
+  }
+ }
+ if(buf)chunks.push(buf);
+ return chunks;
+}
+
+export class WebVoice {
+ constructor(onDone,onStart){
+  this.onDone=onDone||(()=>{});
+  this.onStart=onStart||(()=>{});
+  this.enabled=true;
+  this.localTts=true;
+  this.token=0;
+  this.current=null;
+  this.utterance=null;
+  this.player=null;
+  this.src=null;
+  this.queue=[];
+  this.lastSpokenText='';
+  this.lastEndedAt=0;
+  this.preset='F2';
+  this.systemVoice='';
+  this.rateScale=1;
+  this.pitchOffset=0;
+  this.synth=typeof window!=='undefined'?window.speechSynthesis:null;
+  this.synth?.getVoices();
+  this.synth?.addEventListener?.('voiceschanged',()=>{this.synth?.getVoices()});
+ }
+ get active(){
+  return !!(this.player||this.utterance||this.current||this.queue.length);
+ }
+ async initLocal(){
+  if(typeof fetch==='undefined')return false;
+  try{
+   const r=await fetch('/healthz');
+   if(r.ok){
+    const j=await r.json();
+    this.localTts=j.localTts!==false;
+    if(j.localTts){
+     fetch('/api/voice-ready',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"engine":"speak"}'}).catch(()=>{});
+    }
+    return this.localTts;
+   }
+  }catch{}
+  return this.localTts;
+ }
+ setPreset(name){
+  if(WEB_TTS_PRESETS[name])this.preset=name;
+ }
+ setSystemVoice(name){
+  this.systemVoice=String(name||'').trim();
+ }
+ setRate(scale){
+  const n=Number(scale);
+  if(Number.isFinite(n))this.rateScale=Math.max(.75,Math.min(1.35,n));
+ }
+ setPitch(offset){
+  const n=Number(offset);
+  if(Number.isFinite(n))this.pitchOffset=Math.max(-.25,Math.min(.25,n));
+ }
+ getKoreanVoices(){
+  return (this.synth?.getVoices()||[]).filter(v=>v.lang.replace('_','-').toLowerCase().startsWith('ko'));
+ }
+ _pickBrowserVoice(preset){
+  const voices=this.getKoreanVoices();
+  if(!voices.length)return null;
+  if(this.systemVoice){
+   const exact=voices.find(v=>v.name===this.systemVoice)||voices.find(v=>v.name.toLowerCase().includes(this.systemVoice.toLowerCase()));
+   if(exact)return exact;
+  }
+  if(preset.gender==='male'){
+   return voices.find(v=>/injoon|hyunsu|bongjin|gookmin|male|남성/i.test(v.name))
+    ||voices.find(v=>/google|natural|online|sunhi|yuna/i.test(v.name))
+    ||voices[0];
+  }
+  // Always prefer natural/Google human voice over robotic Windows SAPI5 Heami
+  return voices.find(v=>/sunhi|yujin|jimin|seohyeon|natural|online|google/i.test(v.name))
+   ||voices.find(v=>/yuna|heami/i.test(v.name))
+   ||voices[0];
+ }
+ stop(){
+  const wasActive=this.active;
+  this.token++;
+  if(this.player){try{this.player.pause()}catch{};this.player=null}
+  if(this.src){try{URL.revokeObjectURL(this.src)}catch{};this.src=null}
+  if(this.utterance){try{this.synth?.cancel()}catch{};this.utterance=null}
+  this.current=null;
+  this.queue=[];
+  if(wasActive)this.lastEndedAt=performance.now();
+ }
+ _prefetchNeural(chunk,preset){
+  const voice=preset.supertonic||'F2';
+  const rate=Math.min(1.25,Math.max(.8,(preset.rate||1)*this.rateScale));
+  return fetch('/api/synthesize',{
+   method:'POST',
+   headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({text:chunk,voice,rate})
+  }).then(r=>r.ok?r.blob():null).catch(()=>null);
+ }
+ speak(text,opts={}){
+  const append=!!opts?.append;
+  const chunks=splitSpeechChunks(text,100);
+  if(!chunks.length||!this.enabled){
+   if(!append)this.stop();
+   return;
+  }
+  const joined=chunks.join(' ');
+  this.lastSpokenText=((append&&this.lastSpokenText?this.lastSpokenText+' ':'')+joined).slice(-360);
+  this.onStart();
+  const preset=WEB_TTS_PRESETS[this.preset]||WEB_TTS_PRESETS.F2;
+  const useNeural=this.localTts&&!this.systemVoice&&typeof fetch!=='undefined';
+  const items=chunks.map(chunk=>({
+   text:chunk,
+   preset,
+   useNeural,
+   prepared:null
+  }));
+  if(!append){
+   this.stop();
+   this.lastSpokenText=joined.slice(-360);
+   this.queue=items;
+   this._prefetchAhead();
+   this._pump(this.token);
+  }else{
+   this.queue.push(...items);
+   this._prefetchAhead();
+   if(!this.current&&!this.player&&!this.utterance)this._pump(this.token);
+  }
+ }
+ _prefetchAhead(){
+  // Keep at most 2 upcoming chunks prefetched so long replies never flood the local TTS worker
+  for(let i=0;i<Math.min(2,this.queue.length);i++){
+   const it=this.queue[i];
+   if(it&&it.useNeural&&!it.prepared)it.prepared=this._prefetchNeural(it.text,it.preset);
+  }
+ }
+ async _pump(tag){
+  if(tag!==this.token||!this.enabled)return;
+  if(this.player){try{this.player.pause()}catch{};this.player=null}
+  if(this.src){try{URL.revokeObjectURL(this.src)}catch{};this.src=null}
+  this.utterance=null;
+
+  const item=this.queue.shift();
+  if(!item){
+   this.current=null;
+   this.lastEndedAt=performance.now();
+   this.onDone();
+   return;
+  }
+  this._prefetchAhead();
+  const {text,preset}=item;
+  const prepared=item.prepared||(item.useNeural?this._prefetchNeural(text,preset):null);
+  const rate=Math.max(.75,Math.min(1.35,(preset.rate||1)*this.rateScale));
+  const c=this.current={text,index:0,anchor:performance.now(),step:158/rate,waiting:true,track:null};
+
+  if(prepared){
+   const blob=await prepared;
+   if(tag!==this.token)return;
+   if(blob&&blob.size>256){
+    const url=this.src=URL.createObjectURL(blob);
+    const audio=this.player=new Audio(url);
+    const synthRate=Math.min(1.25,Math.max(.8,rate));
+    const pitchScale=Math.min(1.22,Math.max(.82,1+this.pitchOffset));
+    audio.preservesPitch=Math.abs(this.pitchOffset)<.01;
+    audio.playbackRate=Math.min(1.4,Math.max(.75,pitchScale*(rate/synthRate)));
+    const finish=()=>{if(tag===this.token&&this.current===c)this._pump(tag)};
+    audio.onended=finish;
+    audio.onerror=finish;
+    try{
+     await audio.play();
+     if(tag!==this.token)return;
+     c.track=audio;
+     c.waiting=false;
+     c.anchor=performance.now();
+     return;
+    }catch{
+     if(tag!==this.token)return;
+     try{audio.pause()}catch{}
+     this.player=null;
+    }
+   }
+  }
+
+  // Fallback: Browser Web Speech API (prioritizing Google 한국의 / Natural online voices, never Heami first)
+  if(!this.synth){
+   this._pump(tag);
+   return;
+  }
+  const voice=this._pickBrowserVoice(preset);
+  const u=this.utterance=new SpeechSynthesisUtterance(text);
+  u.lang='ko-KR';
+  u.rate=Math.max(.65,Math.min(1.6,rate));
+  u.pitch=Math.max(.65,Math.min(1.45,(preset.pitch||1)+this.pitchOffset));
+  if(voice)u.voice=voice;
+  u.onstart=()=>{if(tag===this.token){c.anchor=performance.now();c.waiting=false}};
+  u.onboundary=e=>{
+   if(tag!==this.token)return;
+   if(e.charIndex>0&&e.elapsedTime>0)c.step=Math.min(250,Math.max(85,e.elapsedTime*1000/e.charIndex));
+   c.index=e.charIndex;c.anchor=performance.now();c.waiting=false;
+  };
+  const advance=()=>{if(tag===this.token&&this.current===c)this._pump(tag)};
+  u.onend=advance;
+  u.onerror=advance;
+  try{this.synth.speak(u)}catch{advance()}
+ }
+ at(now){
+  const c=this.current;if(!c)return null;
+  if(c.waiting){
+   if(c.track)return null;
+   if(now-c.anchor<4500)return null;
+  }
+  let pos=c.index+(now-c.anchor)/c.step;
+  if(c.track&&c.track.duration&&Number.isFinite(c.track.duration)){
+   pos=c.text.length*(c.track.currentTime/c.track.duration);
+  }
+  if(pos>=c.text.length){
+   if(!this.player&&!this.utterance){this.current=null;return null}
+   if(pos>c.text.length+24){this.current=null;return null}
+   pos=Math.max(0,c.text.length-3)+(pos%3);
+  }
+  const ch=c.text[Math.floor(pos)]||' ',code=ch.charCodeAt(0)-44032;
+  const v=code>=0&&code<11172?Math.floor(code/28)%21:-1;
+  const round=[8,9,10,11,12,13,14,15,16,17].includes(v)||/[ou]/i.test(ch);
+  const wide=[1,3,5,7,11,15,16,19,20].includes(v)||/[ei]/i.test(ch);
+  const phase=pos%1,pulse=.22+.78*Math.sin(phase*Math.PI);
+  const seal=/[\s.,!?…]/.test(ch)?1:code>=0&&code<11172&&[6,7,8,17].includes(Math.floor(code/588))?Math.max(0,1-phase*3):0;
+  return {open:(round?.24:wide?.18:.40)*pulse*(1-seal),round:round?.72*pulse:0,wide:wide?.56*pulse:0,seal,speaking:true};
+ }
+}

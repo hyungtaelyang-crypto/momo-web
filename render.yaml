@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: momo-3d-avatar
+    runtime: node
+    plan: free
+    buildCommand: npm install && node build-bridge-package.mjs
+    startCommand: node server.mjs
+    healthCheckPath: /healthz
+    autoDeploy: true
