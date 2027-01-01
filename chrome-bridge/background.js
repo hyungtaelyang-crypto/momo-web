@@ -38,9 +38,7 @@ function isMomoUrl(url, serverUrl) {
     const u = new URL(url);
     const s = new URL(serverUrl || DEFAULT_SERVER);
     if (u.origin === s.origin) return true;
-    const localHosts = new Set(['localhost', '127.0.0.1']);
-    if (localHosts.has(u.hostname) && localHosts.has(s.hostname) && (u.port || '80') === (s.port || '80')) return true;
-    return false;
+    return /momo-3d-avatar\.onrender\.com/i.test(u.hostname);
   } catch {
     return false;
   }
@@ -195,33 +193,24 @@ function kickBgOutboxLoop(reset = false) {
   startBgScanLoop();
 }
 
-async function migrateLegacyLocalServer() {
+async function ensurePublicServerUrl() {
   try {
     const data = await chrome.storage.local.get({ serverUrl: '' });
     const cur = String(data.serverUrl || '').replace(/\/+$/, '');
-    if (!cur || /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(cur)) {
-      let localUp = false;
-      if (cur) {
-        try {
-          const r = await fetch(`${cur}/healthz`, { cache: 'no-store', signal: AbortSignal.timeout(1200) });
-          localUp = r.ok;
-        } catch {}
-      }
-      if (!localUp) {
-        await chrome.storage.local.set({ serverUrl: DEFAULT_SERVER });
-      }
+    if (!cur || /^https?:\/\/(127\.0\.0\.1|localhost|192\.168\.|10\.)/i.test(cur)) {
+      await chrome.storage.local.set({ serverUrl: DEFAULT_SERVER });
     }
   } catch {}
 }
 
-chrome.runtime.onStartup.addListener(() => { migrateLegacyLocalServer().finally(() => kickBgOutboxLoop(false)); });
-chrome.runtime.onInstalled.addListener(() => { migrateLegacyLocalServer().finally(() => kickBgOutboxLoop(true)); });
+chrome.runtime.onStartup.addListener(() => { ensurePublicServerUrl().finally(() => kickBgOutboxLoop(false)); });
+chrome.runtime.onInstalled.addListener(() => { ensurePublicServerUrl().finally(() => kickBgOutboxLoop(true)); });
 chrome.storage.onChanged.addListener((ch) => {
   if (ch.boundTabId || ch.enabled || ch.avatarOnly || ch.serverUrl || ch.room) {
     kickBgOutboxLoop(!!(ch.serverUrl || ch.room));
   }
 });
-migrateLegacyLocalServer().finally(() => kickBgOutboxLoop(false));
+ensurePublicServerUrl().finally(() => kickBgOutboxLoop(false));
 
 // Automatically re-inject content.js when a bound tab/origin reloads
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
@@ -317,7 +306,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           if (!isWebUrl(t.url)) continue;
           const title = String(t.title || '');
           const u = new URL(t.url);
-          if (/momo\s*[·|]\s*ai|momo\s*아바타/i.test(title) || /momo-3d-avatar\.onrender\.com/i.test(u.hostname) || u.port === '10000' || u.port === '10443') {
+          if (/momo\s*[·|]\s*ai|momo\s*아바타/i.test(title) || /momo-3d-avatar\.onrender\.com/i.test(u.hostname)) {
             candidates.push({ origin: u.origin, room: (u.searchParams.get('room') || '').trim(), title });
           }
         }

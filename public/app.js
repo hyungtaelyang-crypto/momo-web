@@ -93,9 +93,10 @@ let openaiKey=store.get('openaiKey','');
 let claudeKey=store.get('claudeKey','');
 let openaiModel=store.get('openaiModel','gpt-4.1-mini');
 let claudeModel=store.get('claudeModel','claude-sonnet-4-20250514');
-let customUrl=store.get('customUrl','http://localhost:11434/v1');
+const savedCustomUrl=store.get('customUrl','');
+let customUrl=(savedCustomUrl&&!/^https?:\/\/(localhost|127\.0\.0\.1)\b/i.test(savedCustomUrl))?savedCustomUrl:'https://openrouter.ai/api/v1';
 let customKey=store.get('customKey','');
-let customModel=store.get('customModel','llama3.2');
+let customModel=store.get('customModel','google/gemini-2.5-flash');
 let selectedVoice=LIVE_VOICES[store.get('voice','F2')]?store.get('voice','F2'):'F2';
 const geminiVoiceOf=v=>LIVE_VOICES[v]?.gemini||'Aoede';
 let openaiVoice=OPENAI_VOICES[store.get('openaiVoice','coral')]?store.get('openaiVoice','coral'):'coral';
@@ -144,7 +145,7 @@ webVoice.setPreset(selectedVoice);
 webVoice.setSystemVoice(webSystemVoice);
 webVoice.setRate(webTtsRate);
 webVoice.setPitch(webTtsPitch);
-webVoice.initLocal().catch(()=>{});
+webVoice.initServer().catch(()=>{});
 function syncTtsBtn(){
  $('ttsBtn').classList.toggle('off',!webVoice.enabled);
  $('ttsBtn').replaceChildren(icon(webVoice.enabled?'Volume2':'VolumeX'));
@@ -806,12 +807,12 @@ function keyDialog(initialTab=provider){
    el('span','keyBadge'+(draft.geminiKey?' on':''),'Gemini '+(draft.geminiKey?'✓':'미입력')),
    el('span','keyBadge'+(draft.openaiKey?' on':''),'OpenAI '+(draft.openaiKey?'✓':'미입력')),
    el('span','keyBadge'+(draft.claudeKey?' on':''),'Claude '+(draft.claudeKey?'✓':'미입력')),
-   el('span','keyBadge'+(draft.customUrl?' on':''),'로컬/호환 '+(draft.customUrl?'✓':'미설정'))
+   el('span','keyBadge'+(draft.customUrl&&draft.customKey?' on':''),'기타 API '+(draft.customUrl&&draft.customKey?'✓':'미설정'))
   );
   wrap.append(badges);
 
   const tabs=el('div','seg');
-  for(const [id,label] of [['gemini','Gemini'],['openai','OpenAI'],['claude','Claude'],['custom','로컬·호환']]){
+  for(const [id,label] of [['gemini','Gemini'],['openai','OpenAI'],['claude','Claude'],['custom','기타 API']]){
    tabs.append(btn(label,()=>{tab=id;render()},tab===id?'active':''));
   }
   wrap.append(tabs);
@@ -862,7 +863,6 @@ function keyDialog(initialTab=provider){
   }else{
    const presets=el('div','chips');
    for(const [label,u,m] of [
-    ['Ollama (무료 로컬)','http://localhost:11434/v1','llama3.2'],
     ['xAI Grok','https://api.x.ai/v1','grok-3-mini'],
     ['Groq','https://api.groq.com/openai/v1','llama-3.3-70b-versatile'],
     ['OpenRouter','https://openrouter.ai/api/v1','google/gemini-2.5-flash'],
@@ -870,19 +870,19 @@ function keyDialog(initialTab=provider){
    ]){
     presets.append(btn(label,()=>{draft.customUrl=u;draft.customModel=m;render()}));
    }
-   const uInp=el('input','field');uInp.value=draft.customUrl;uInp.placeholder='http://localhost:11434/v1';
+   const uInp=el('input','field');uInp.value=draft.customUrl;uInp.placeholder='https://openrouter.ai/api/v1';
    uInp.oninput=()=>{draft.customUrl=uInp.value.trim()};
-   const kInp=el('input','field');kInp.type='password';kInp.autocomplete='off';kInp.value=draft.customKey;kInp.placeholder='API 키 (로컬 Ollama는 비워도 됨)';
+   const kInp=el('input','field');kInp.type='password';kInp.autocomplete='off';kInp.value=draft.customKey;kInp.placeholder='API 키 입력';
    kInp.oninput=()=>{draft.customKey=kInp.value.trim()};
-   const mInp=el('input','field');mInp.value=draft.customModel;mInp.placeholder='모델명 (예: llama3.2, grok-3-mini)';
+   const mInp=el('input','field');mInp.value=draft.customModel;mInp.placeholder='모델명 (예: google/gemini-2.5-flash, grok-3-mini)';
    mInp.oninput=()=>{draft.customModel=mInp.value.trim()};
    wrap.append(
-    heading('범용 OpenAI 호환 / 로컬 AI'),
-    hint('Ollama 같은 로컬 AI(키 불필요)나 Grok·Groq·OpenRouter·DeepSeek 등 표준 API를 가진 어떤 AI든 바로 연결할 수 있어요.'),
+    heading('OpenAI 호환 클라우드 AI'),
+    hint('Grok·Groq·OpenRouter·DeepSeek 등 표준 HTTPS API를 지원하는 AI를 바로 연결할 수 있어요.'),
     presets,
     field('API 주소',uInp),
     field('모델명',mInp),
-    field('API 키 (선택)',kInp)
+    field('API 키',kInp)
    );
   }
 
@@ -903,9 +903,9 @@ function keyDialog(initialTab=provider){
    openaiKey=draft.openaiKey;claudeKey=draft.claudeKey;
    openaiModel=draft.openaiModel||'gpt-4.1-mini';
    claudeModel=draft.claudeModel||'claude-sonnet-4-20250514';
-   customUrl=draft.customUrl||'http://localhost:11434/v1';
+   customUrl=draft.customUrl||'https://openrouter.ai/api/v1';
    customKey=draft.customKey;
-   customModel=draft.customModel||'llama3.2';
+   customModel=draft.customModel||'google/gemini-2.5-flash';
    selectedVoice=draft.selectedVoice;
    openaiVoice=draft.openaiVoice;
 
@@ -918,7 +918,7 @@ function keyDialog(initialTab=provider){
    geminiLive.setVoice(geminiVoiceOf(selectedVoice));geminiLive.setPreferredModel(geminiLiveModel);openaiLive.setVoice(openaiVoice);webVoice.setPreset(selectedVoice);
    syncKeyPill();
    close();
-   const names={gemini:'Gemini',openai:'OpenAI',claude:'Claude',custom:'로컬/호환 AI'};
+   const names={gemini:'Gemini',openai:'OpenAI',claude:'Claude',custom:'호환 AI'};
    note(names[provider]+' 연결 설정을 저장했어요!');
   },'primary','Check');
 
@@ -947,7 +947,7 @@ async function bridgeHelpDialog(){
  const dlBtn=btn('크롬 확장 패키지 다운로드 (.zip)',()=>{
   const a=document.createElement('a');
   a.href='/download/momo-web-ai-bridge.zip';
-  a.download='momo-web-ai-bridge-v1.2.1.zip';
+  a.download='momo-web-ai-bridge-v1.2.2.zip';
   a.click();
   note('크롬 확장 패키지(.zip) 다운로드를 시작했어요!');
  },'primary','Download');
@@ -958,7 +958,7 @@ async function bridgeHelpDialog(){
    const next=roomInput.value.trim().toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24)||'default';
    bridgeRoom=next;
    store.set('bridgeRoom',next==='default'?'':next);
-   connectLocalBridge();
+   connectBridge();
    note(next==='default'?'기본 방으로 연결했어요.':'방 코드 "'+next+'"(으)로 연결했어요. 크롬 확장 팝업에도 같은 방 코드를 입력해 주세요.');
   },'minor','Check')
  );
@@ -983,20 +983,12 @@ async function bridgeHelpDialog(){
   const h=await fetch('/healthz?room='+encodeURIComponent(bridgeRoom)).then(r=>r.json());
   infoBox.replaceChildren();
   const suffix=bridgeRoom&&bridgeRoom!=='default'?('/?room='+encodeURIComponent(bridgeRoom)):'';
-  const urls=h.isPublicWeb
-   ?[['공개 웹 서비스 주소 (HTTPS · 마이크 지원)',(h.publicUrl||location.origin)+suffix]]
-   :[
-     ['현재 접속 주소',location.origin+suffix],
-     ...(h.lanUrls||[]).map(u=>['다른 PC / 모바일 (HTTPS · 마이크 가능)',u+suffix]),
-     ...(h.httpLanUrls||[]).map(u=>['같은 네트워크 일반 접속 (HTTP)',u+suffix])
-    ];
-  for(const [label,u] of urls){
-   const line=el('div','line');
-   const txt=el('span','',label+': '+u);
-   txt.style.fontSize='12.5px';txt.style.wordBreak='break-all';
-   line.append(txt,btn('복사',()=>{navigator.clipboard.writeText(u).then(()=>note('주소를 복사했어요: '+u)).catch(()=>{})},'minor','Copy'));
-   infoBox.append(line);
-  }
+  const publicAddr=(h.publicUrl||location.origin)+suffix;
+  const line=el('div','line');
+  const txt=el('span','','공개 웹 주소: '+publicAddr);
+  txt.style.fontSize='12.5px';txt.style.wordBreak='break-all';
+  line.append(txt,btn('복사',()=>{navigator.clipboard.writeText(publicAddr).then(()=>note('주소를 복사했어요: '+publicAddr)).catch(()=>{})},'minor','Copy'));
+  infoBox.append(line);
  }catch{
   infoBox.replaceChildren(hint('현재 접속 주소: '+location.origin));
  }
@@ -1099,7 +1091,7 @@ function photoFaceDialog(){
   listBox.replaceChildren();
   const entries=(actor.engine?.people?.list||[]).filter(e=>e.local&&!e.baked);
   if(!entries.length){
-   listBox.append(hint('아직 사진으로 만든 3D 얼굴이 없어요. 위 버튼으로 정면 사진을 고르면 이 PC 브라우저 안에서 바로 3D 얼굴이 생성됩니다.'));
+   listBox.append(hint('아직 사진으로 만든 3D 얼굴이 없어요. 위 버튼으로 정면 사진을 고르면 브라우저 안에서 바로 3D 얼굴이 생성됩니다.'));
    return;
   }
   for(const entry of entries){
@@ -1186,7 +1178,7 @@ function photoFaceDialog(){
 
  renderSaved();
  wrap.append(
-  hint('사진은 외부 서버로 전송되지 않고 이 PC 브라우저 안에서만 3D 얼굴로 변환·저장됩니다. 밝은 정면 사진일수록 닮게 나와요.'),
+  hint('사진은 외부 서버로 전송되지 않고 브라우저 안에서만 3D 얼굴로 변환·저장됩니다. 밝은 정면 사진일수록 닮게 나와요.'),
   fileInput,openBtn,workBox,errBox,
   heading('이 브라우저에 저장된 사진 얼굴'),
   listBox
@@ -1379,8 +1371,8 @@ function voiceDialog(){
   wrap.replaceChildren();
   const presetOpts=Object.fromEntries(Object.entries(WEB_TTS_PRESETS).map(([k,v])=>[k,v.label]));
   const koVoices=webVoice.getKoreanVoices();
-  const sysOpts={'':webVoice.localTts?'로컬 신경망 TTS (Supertonic 3 · 자연음 추천)':'자동 추천 (Google 한국의 우선)'};
-  for(const v of koVoices)sysOpts[v.name]=v.name+(v.localService?' (로컬)':' (온라인)');
+  const sysOpts={'':webVoice.neuralTts?'신경망 한국어 TTS (10종 자연음 추천)':'자동 추천 (Google 한국의 우선)'};
+  for(const v of koVoices)sysOpts[v.name]=v.name;
 
   const femChips=el('div','chips');
   const maleChips=el('div','chips');
@@ -1398,8 +1390,8 @@ function voiceDialog(){
   }
 
   wrap.append(
-   hint(webVoice.localTts
-    ?'Momo Studio 3.1의 로컬 신경망 음성(Supertonic 3)이 활성화되어 10가지 실제 사람 같은 한국어 목소리를 사용할 수 있어요! AI도 [MOMO]{"voice":"F3"}[/MOMO]로 실시간 변경할 수 있습니다.'
+   hint(webVoice.neuralTts
+    ?'신경망 한국어 음성(10종)이 활성화되어 자연스러운 사람 목소리로 대화할 수 있어요! AI도 [MOMO]{"voice":"F3"}[/MOMO]로 실시간 변경할 수 있습니다.'
     :'웹 AI 답변을 읽는 TTS 목소리를 고르거나, AI가 [MOMO]{"voice":"F3"}[/MOMO]로 실시간 변경할 수 있어요.'),
    heading('여성 목소리 5종 (클릭 시 바로 미리듣기)'),
    femChips,
@@ -1477,7 +1469,7 @@ window.MomoAI={
   if(args?.voice_pitch!==undefined&&Number.isFinite(Number(args.voice_pitch))){
    webTtsPitch=Math.max(-.25,Math.min(.25,Number(args.voice_pitch)));
    store.set('webTtsPitch',webTtsPitch);webVoice.setPitch(webTtsPitch);
-webVoice.initLocal().catch(()=>{});
+webVoice.initServer().catch(()=>{});
   }
   const fullSummary=[summary,...extraNotes].filter(Boolean).join(' · ');
   if(fullSummary)pushActionPill(fullSummary);
@@ -1528,9 +1520,9 @@ webVoice.initLocal().catch(()=>{});
  reset(){stopMotion();actor.resetOrbit();return {ok:true}}
 };
 
-// Connect to local server SSE (/api/events) with auto-reconnect so Chrome Bridge Extension always stays connected!
+// Connect to server SSE (/api/events) with auto-reconnect so Chrome Bridge Extension always stays connected!
 let bridgeEs=null,bridgeReconnectTimer=0;
-function connectLocalBridge(){
+function connectBridge(){
  if(typeof EventSource==='undefined')return;
  clearTimeout(bridgeReconnectTimer);
  if(bridgeEs){try{bridgeEs.close()}catch{}bridgeEs=null}
@@ -1553,14 +1545,14 @@ function connectLocalBridge(){
    if(es.readyState===EventSource.CLOSED){
     es.close();
     if(bridgeEs===es)bridgeEs=null;
-    bridgeReconnectTimer=setTimeout(connectLocalBridge,2000);
+    bridgeReconnectTimer=setTimeout(connectBridge,2000);
    }
   };
  }catch{
-  bridgeReconnectTimer=setTimeout(connectLocalBridge,2500);
+  bridgeReconnectTimer=setTimeout(connectBridge,2500);
  }
 }
-connectLocalBridge();
+connectBridge();
 
 let last=0;
 function loop(now){

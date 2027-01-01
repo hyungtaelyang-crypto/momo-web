@@ -83,8 +83,8 @@ export function parseAvatarJson(rawText,state){
 }
 
 async function postJsonSmart(url,headers,body,request=fetch){
- // Prefer local server /api/proxy for CORS-restricted APIs (DeepSeek, local Ollama, xAI, etc.)
- const needsProxy=/deepseek\.com|localhost|127\.0\.0\.1|x\.ai/i.test(url);
+ // Use server /api/proxy for CORS-restricted cloud APIs (DeepSeek, xAI, etc.)
+ const needsProxy=/deepseek\.com|x\.ai/i.test(url);
  const tryProxy=async()=>{
   const pr=await request('/api/proxy',{
    method:'POST',
@@ -132,7 +132,7 @@ export async function openaiCompatibleChat({message,history=[],key='',model='gpt
  try{
   r=await postJsonSmart(url,headers,body,request);
  }catch(e){
-  throw new InputError('AI 서버에 연결하지 못했어요. 로컬 서버(momo-web) 실행 상태와 API 주소·인터넷을 확인해 주세요.');
+  throw new InputError('AI 서버에 연결하지 못했어요. API 주소·키와 인터넷 연결을 확인해 주세요.');
  }
  if(!r.ok){
   let detail='';try{const j=await r.json();detail=j?.error?.message||''}catch{}

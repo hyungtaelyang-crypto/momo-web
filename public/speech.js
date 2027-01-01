@@ -1,4 +1,4 @@
-// Real-time Web Audio formant-aware lip-sync analyzer + Local Supertonic 3 Neural TTS (F1-F5, M1-M5) + Browser fallback.
+// Real-time Web Audio formant-aware lip-sync analyzer + Cloud Neural Korean TTS (F1-F5, M1-M5) + Browser fallback.
 const clamp01=v=>v<0?0:v>1?1:v;
 const smoothTo=(cur,target,dt,attack,release)=>{
  const tau=target>cur?attack:release;
@@ -51,7 +51,7 @@ export function analyzeSpeechFrame(timeData,freqData,sampleRate,prev=createLiveS
  return analyzeFeatures(rms,band(220,760),band(760,1450),band(1750,3400),band(3800,7600),prev,dt,gain);
 }
 
-// 10 distinct local Supertonic 3 human Korean neural voices + 8 Gemini-compatible character aliases
+// 10 distinct Korean neural voice presets + 8 Gemini-compatible character aliases
 export const WEB_TTS_PRESETS={
  F1:{label:'F1 · 차분하고 또렷한 여성 (자연음)',gender:'female',supertonic:'F1',gemini:'Kore',pitch:1.00,rate:1.00},
  F2:{label:'F2 · 따뜻하고 밝은 여성 (자연음)',gender:'female',supertonic:'F2',gemini:'Aoede',pitch:1.00,rate:1.02},
@@ -129,7 +129,7 @@ export class WebVoice {
   this.onDone=onDone||(()=>{});
   this.onStart=onStart||(()=>{});
   this.enabled=true;
-  this.localTts=true;
+  this.neuralTts=true;
   this.token=0;
   this.current=null;
   this.utterance=null;
@@ -149,20 +149,17 @@ export class WebVoice {
  get active(){
   return !!(this.player||this.utterance||this.current||this.queue.length);
  }
- async initLocal(){
+ async initServer(){
   if(typeof fetch==='undefined')return false;
   try{
    const r=await fetch('/healthz');
    if(r.ok){
     const j=await r.json();
-    this.localTts=j.localTts!==false;
-    if(j.localTts){
-     fetch('/api/voice-ready',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"engine":"speak"}'}).catch(()=>{});
-    }
-    return this.localTts;
+    this.neuralTts=j.neuralTts!==false;
+    return this.neuralTts;
    }
   }catch{}
-  return this.localTts;
+  return this.neuralTts;
  }
  setPreset(name){
   if(WEB_TTS_PRESETS[name])this.preset=name;
@@ -228,7 +225,7 @@ export class WebVoice {
   this.lastSpokenText=((append&&this.lastSpokenText?this.lastSpokenText+' ':'')+joined).slice(-360);
   this.onStart();
   const preset=WEB_TTS_PRESETS[this.preset]||WEB_TTS_PRESETS.F2;
-  const useNeural=this.localTts&&!this.systemVoice&&typeof fetch!=='undefined';
+  const useNeural=this.neuralTts&&!this.systemVoice&&typeof fetch!=='undefined';
   const items=chunks.map(chunk=>({
    text:chunk,
    preset,
@@ -248,7 +245,7 @@ export class WebVoice {
   }
  }
  _prefetchAhead(){
-  // Keep at most 2 upcoming chunks prefetched so long replies never flood the local TTS worker
+  // Keep at most 2 upcoming chunks prefetched so long replies play smoothly without flooding TTS requests
   for(let i=0;i<Math.min(2,this.queue.length);i++){
    const it=this.queue[i];
    if(it&&it.useNeural&&!it.prepared)it.prepared=this._prefetchNeural(it.text,it.preset);

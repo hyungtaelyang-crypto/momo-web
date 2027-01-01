@@ -63,7 +63,7 @@ export async function mobileApi(path,body){
   }else if(provider==='claude'){
    res=await claudeChat({message,history,key,model:model||'claude-sonnet-4-20250514',state:cur});
   }else if(provider==='custom'){
-   res=await openaiCompatibleChat({message,history,key,model:model||'llama3.2',baseUrl:baseUrl||'http://localhost:11434/v1',requireKey:false,state:cur});
+   res=await openaiCompatibleChat({message,history,key,model:model||'google/gemini-2.5-flash',baseUrl:baseUrl||'https://openrouter.ai/api/v1',requireKey:true,state:cur});
   }else{
    res=await gemini({message,history,key,model:'auto',state:cur});
   }

@@ -1,18 +1,13 @@
-import { createServer as createHttpServer } from 'node:http';
-import { createServer as createHttpsServer } from 'node:https';
-import { createServer as createNetServer, connect as netConnect } from 'node:net';
+import { createServer } from 'node:http';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
-import { fork } from 'node:child_process';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ensureLocalTlsCert, getLanIPv4List } from './tls-cert.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const pub = resolve(root, 'public');
 const port = Number(process.env.PORT || 10000);
-const httpsPort = Number(process.env.HTTPS_PORT || 10443);
 const host = process.env.HOST || '0.0.0.0';
-const enableLocalHttps = process.env.DISABLE_HTTPS !== '1' && !process.env.RENDER;
+const PUBLIC_URL = (process.env.RENDER_EXTERNAL_URL || 'https://momo-3d-avatar.onrender.com').replace(/\/+$/, '');
 
 const mime = {
   '.html': 'text/html; charset=utf-8',
@@ -35,126 +30,53 @@ const mime = {
   '.ico': 'image/x-icon'
 };
 
-// === Local Supertonic 3 Neural TTS (F1-F5, M1-M5) + optional Edge Neural fallback ===
-const SUPERTONIC_VOICES = ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5'];
-const VOICE_CANDIDATES = [
-  process.env.MOMO_VOICE_DIR,
-  resolve(root, 'voice'),
-  'D:\\ChatGPT-Projects\\AI 아바타 만들기\\voice'
-].filter(Boolean);
+// === Cloud Neural Korean TTS (10 distinct presets: F1-F5, M1-M5) ===
+const NEURAL_VOICES = ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5'];
+const EDGE_VOICE_MAP = {
+  F1: { name: 'ko-KR-SunHiNeural', pitch: '+0Hz', rateDelta: 0 },
+  F2: { name: 'ko-KR-SunHiNeural', pitch: '+4Hz', rateDelta: 3 },
+  F3: { name: 'ko-KR-SunHiNeural', pitch: '+8Hz', rateDelta: 7 },
+  F4: { name: 'ko-KR-SunHiNeural', pitch: '-3Hz', rateDelta: -4 },
+  F5: { name: 'ko-KR-SunHiNeural', pitch: '-7Hz', rateDelta: -2 },
+  M1: { name: 'ko-KR-InJoonNeural', pitch: '+5Hz', rateDelta: 3 },
+  M2: { name: 'ko-KR-InJoonNeural', pitch: '-6Hz', rateDelta: -4 },
+  M3: { name: 'ko-KR-HyunsuMultilingualNeural', pitch: '-2Hz', rateDelta: 2, fallback: 'ko-KR-InJoonNeural' },
+  M4: { name: 'ko-KR-HyunsuMultilingualNeural', pitch: '+0Hz', rateDelta: -2, fallback: 'ko-KR-InJoonNeural' },
+  M5: { name: 'ko-KR-InJoonNeural', pitch: '+8Hz', rateDelta: 5 }
+};
 
-function findSupertonicDir() {
-  const reqFiles = [
-    'worker.mjs',
-    'node_modules/onnxruntime-node/package.json',
-    'supertonic/onnx/vocoder.onnx',
-    'supertonic/onnx/vector_estimator.onnx',
-    'supertonic/onnx/duration_predictor.onnx',
-    'supertonic/onnx/text_encoder.onnx',
-    'supertonic/voice_styles/F1.json'
-  ];
-  for (const dir of VOICE_CANDIDATES) {
-    if (reqFiles.every((f) => existsSync(resolve(dir, f)))) return dir;
-  }
-  return null;
-}
-
-const supertonicDir = findSupertonicDir();
-
-class SupertonicEngine {
-  constructor(dir) {
-    this.dir = dir;
-    this.entry = dir ? resolve(dir, 'worker.mjs') : null;
-    this.child = null;
-    this.jobs = new Map();
-    this.seq = 0;
-    this.idle = null;
-  }
-  get available() {
-    return !!this.entry;
-  }
-  launch() {
-    const child = fork(this.entry, ['speak'], {
-      cwd: this.dir,
-      serialization: 'advanced',
-      windowsHide: true,
-      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
-      execArgv: []
-    });
-    this.child = child;
-    const end = () => {
-      if (child !== this.child) return;
-      this.child = null;
-      for (const { finish } of this.jobs.values()) finish({ error: true });
-    };
-    child.on('error', end);
-    child.on('exit', end);
-    child.on('message', (m) => {
-      if (child === this.child) this.jobs.get(m.id)?.finish(m);
-    });
-  }
-  request(input) {
-    if (!this.available || this.jobs.size >= 32) return Promise.reject(new Error('voice unavailable'));
-    clearTimeout(this.idle);
-    if (!this.child) this.launch();
-    const id = ++this.seq;
-    return new Promise((resolveJob, rejectJob) => {
-      const timer = setTimeout(() => {
-        this.child?.kill();
-        finish({ error: true });
-      }, 35000);
-      const finish = ({ error, result }) => {
-        clearTimeout(timer);
-        this.jobs.delete(id);
-        if (!this.jobs.size) this.idle = setTimeout(() => this.close(), 300000).unref();
-        if (error) rejectJob(new Error('voice unavailable'));
-        else resolveJob(result);
-      };
-      this.jobs.set(id, { finish });
-      this.child.send({ id, input }, (err) => {
-        if (err && this.jobs.has(id)) finish({ error: true });
-      });
-    });
-  }
-  close() {
-    clearTimeout(this.idle);
-    this.child?.kill();
-    this.child = null;
-  }
-}
-
-const supertonic = new SupertonicEngine(supertonicDir);
-process.on('exit', () => supertonic.close());
-
-async function synthesizeEdgeFallback(text, voice, rate) {
-  const mod = await import('msedge-tts');
-  const { MsEdgeTTS, OUTPUT_FORMAT } = mod;
-  const isMale = /^M[1-5]$/.test(voice);
-  const edgeVoice = isMale ? 'en-US-BrianMultilingualNeural' : 'ko-KR-SunHiNeural';
+async function runEdgeVoice(voiceName, text, rateStr, pitchStr) {
+  const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
   const tts = new MsEdgeTTS();
-  await tts.setMetadata(edgeVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-  const pct = Math.round((Math.min(1.25, Math.max(0.8, rate)) - 1) * 100);
-  const rateStr = (pct >= 0 ? '+' : '') + pct + '%';
-  const { audioStream } = tts.toStream(text, { rate: rateStr });
-  const bufs = [];
-  for await (const chunk of audioStream) bufs.push(chunk);
-  return { buf: Buffer.concat(bufs), type: 'audio/mpeg' };
+  try {
+    await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(text, { rate: rateStr, pitch: pitchStr });
+    const bufs = [];
+    for await (const chunk of audioStream) bufs.push(chunk);
+    return Buffer.concat(bufs);
+  } finally {
+    try { tts.close(); } catch {}
+  }
 }
 
-async function handleVoiceReady(req, res) {
+async function synthesizeEdge(text, voice, rate) {
+  const profile = EDGE_VOICE_MAP[voice] || EDGE_VOICE_MAP.F2;
+  const pct = Math.max(-25, Math.min(35, Math.round((Math.min(1.25, Math.max(0.8, rate)) - 1) * 100) + profile.rateDelta));
+  const rateStr = (pct >= 0 ? '+' : '') + pct + '%';
+  const candidates = [...new Set([profile.name, profile.fallback, 'ko-KR-SunHiNeural'].filter(Boolean))];
+  for (const name of candidates) {
+    try {
+      const buf = await runEdgeVoice(name, text, rateStr, profile.pitch);
+      if (buf.length > 256) return { buf, type: 'audio/mpeg' };
+    } catch {}
+  }
+  throw new Error('TTS unavailable');
+}
+
+function handleVoiceReady(req, res) {
   setBridgeCors(res);
-  if (!supertonic.available) {
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ ok: false, localTts: false }));
-  }
-  try {
-    await supertonic.request(null);
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    return res.end(JSON.stringify({ ok: true, localTts: true }));
-  } catch {
-    res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end('{"ok":false,"error":"voice unavailable"}');
-  }
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  return res.end(JSON.stringify({ ok: true, neuralTts: true }));
 }
 
 async function handleSynthesize(req, res) {
@@ -176,40 +98,25 @@ async function handleSynthesize(req, res) {
     res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end('{"error":"잘못된 요청입니다."}');
   }
-  const text = String(data?.text || '').trim().slice(0, 120);
+  const text = String(data?.text || '').trim().slice(0, 140);
   const voice = typeof data?.voice === 'string' && /^[FM][1-5]$/.test(data.voice) ? data.voice : 'F2';
   const rate = Number.isFinite(Number(data?.rate)) ? Math.min(1.25, Math.max(0.8, Number(data.rate))) : 1;
   if (!text) {
     res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end('{"error":"빈 텍스트입니다."}');
   }
-  if (supertonic.available) {
-    try {
-      const wav = await supertonic.request({ text, voice, rate });
-      const buf = Buffer.isBuffer(wav) ? wav : Buffer.from(wav);
-      res.writeHead(200, {
-        'Content-Type': 'audio/wav',
-        'Content-Length': buf.length,
-        'Cache-Control': 'no-store'
-      });
-      return res.end(buf);
-    } catch (e) {
-      console.warn('Supertonic synthesis failed, trying fallback:', e?.message || e);
-    }
-  }
   try {
-    const { buf, type } = await synthesizeEdgeFallback(text, voice, rate);
-    if (buf.length > 256) {
-      res.writeHead(200, {
-        'Content-Type': type,
-        'Content-Length': buf.length,
-        'Cache-Control': 'no-store'
-      });
-      return res.end(buf);
-    }
-  } catch {}
-  res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
-  return res.end('{"error":"음성 합성을 사용할 수 없습니다."}');
+    const { buf, type } = await synthesizeEdge(text, voice, rate);
+    res.writeHead(200, {
+      'Content-Type': type,
+      'Content-Length': buf.length,
+      'Cache-Control': 'no-store'
+    });
+    return res.end(buf);
+  } catch {
+    res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end('{"error":"음성 합성을 사용할 수 없습니다."}');
+  }
 }
 
 const ALLOWED_PROXY_HOSTS = new Set([
@@ -219,9 +126,7 @@ const ALLOWED_PROXY_HOSTS = new Set([
   'api.x.ai',
   'api.groq.com',
   'openrouter.ai',
-  'generativelanguage.googleapis.com',
-  'localhost',
-  '127.0.0.1'
+  'generativelanguage.googleapis.com'
 ]);
 
 async function handleApiProxy(req, res) {
@@ -249,7 +154,7 @@ async function handleApiProxy(req, res) {
     res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end('{"error":{"message":"유효하지 않은 API 주소입니다."}}');
   }
-  if (!['http:', 'https:'].includes(parsed.protocol) || !ALLOWED_PROXY_HOSTS.has(parsed.hostname.toLowerCase())) {
+  if (parsed.protocol !== 'https:' || !ALLOWED_PROXY_HOSTS.has(parsed.hostname.toLowerCase())) {
     res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end('{"error":{"message":"허용되지 않은 프록시 호스트입니다: ' + parsed.hostname + '"}}');
   }
@@ -279,6 +184,7 @@ async function handleApiProxy(req, res) {
   }
 }
 
+// === Multi-room Web AI Bridge (SSE + Outbox Long-Poll) ===
 const rooms = new Map();
 function normRoom(raw) {
   return String(raw || 'default').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 24) || 'default';
@@ -306,9 +212,15 @@ function pushOutbox(room, text) {
   return item;
 }
 
+function setBridgeCors(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+}
+
 async function handleBridgeSend(req, res) {
   setBridgeCors(res);
-  const u = new URL(req.url || '/api/bridge/send', 'http://localhost');
+  const u = new URL(req.url || '/api/bridge/send', PUBLIC_URL);
   const chunks = [];
   let total = 0;
   for await (const ch of req) {
@@ -338,7 +250,7 @@ async function handleBridgeSend(req, res) {
 
 function handleBridgeWait(req, res) {
   setBridgeCors(res);
-  const u = new URL(req.url || '/api/bridge/wait', 'http://localhost');
+  const u = new URL(req.url || '/api/bridge/wait', PUBLIC_URL);
   const room = getRoom(u.searchParams.get('room'));
   room.lastWaiterTs = Date.now();
   let after = Number(u.searchParams.get('after') || 0);
@@ -380,16 +292,9 @@ setInterval(() => {
   }
 }, 20000).unref();
 
-function setBridgeCors(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  res.setHeader('Access-Control-Allow-Private-Network', 'true');
-}
-
 async function handleBridgePost(req, res) {
   setBridgeCors(res);
-  const u = new URL(req.url || '/api/bridge', 'http://localhost');
+  const u = new URL(req.url || '/api/bridge', PUBLIC_URL);
   const chunks = [];
   let total = 0;
   for await (const ch of req) {
@@ -419,7 +324,7 @@ async function handleBridgePost(req, res) {
 
 function handleEvents(req, res) {
   setBridgeCors(res);
-  const u = new URL(req.url || '/api/events', 'http://localhost');
+  const u = new URL(req.url || '/api/events', PUBLIC_URL);
   const room = getRoom(u.searchParams.get('room'));
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -491,7 +396,7 @@ function handleRequest(req, res) {
   }
 
   if (pathname === '/download/momo-web-ai-bridge.zip' || pathname === '/download/momo-bridge.zip') {
-    let bridgeVer = '1.2.1';
+    let bridgeVer = '1.2.2';
     try {
       const mf = JSON.parse(readFileSync(resolve(root, 'chrome-bridge', 'manifest.json'), 'utf8'));
       if (mf?.version) bridgeVer = mf.version;
@@ -518,30 +423,22 @@ function handleRequest(req, res) {
 
   if (pathname === '/healthz' || pathname === '/api/health') {
     setBridgeCors(res);
-    const u = new URL(req.url || '/healthz', 'http://localhost');
+    const u = new URL(req.url || '/healthz', PUBLIC_URL);
     const room = getRoom(u.searchParams.get('room'));
-    const isPublicWeb = !!process.env.RENDER;
-    const publicUrl = isPublicWeb ? (process.env.RENDER_EXTERNAL_URL || 'https://momo-3d-avatar.onrender.com').replace(/\/+$/, '') : null;
-    const lanIps = isPublicWeb ? [] : getLanIPv4List();
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(req.method === 'HEAD' ? '' : JSON.stringify({
       ok: true,
       app: 'momo-web',
-      version: '4.3.1',
-      isPublicWeb,
-      publicUrl,
+      version: '5.0.0',
+      publicUrl: PUBLIC_URL,
       port,
-      httpsPort: enableLocalHttps ? httpsPort : null,
       room: room.id,
       activeRooms: rooms.size,
       bridgeClients: room.sseClients.size,
       webTabs: activeListenerCount(room),
       outboxSeq: room.outboxSeq,
-      localTts: supertonic.available,
-      ttsVoices: SUPERTONIC_VOICES,
-      lanIps,
-      lanUrls: lanIps.map((ip) => `https://${ip}:${port}`),
-      httpLanUrls: lanIps.map((ip) => `http://${ip}:${port}`),
+      neuralTts: true,
+      ttsVoices: NEURAL_VOICES,
       downloadBridge: '/download/momo-web-ai-bridge.zip'
     }));
   }
@@ -580,56 +477,13 @@ function handleRequest(req, res) {
   stream.pipe(res);
 }
 
-const httpServer = createHttpServer(handleRequest);
-let httpsServer = null;
-let muxServer = null;
-
-if (enableLocalHttps) {
-  try {
-    const { key, cert, ips } = ensureLocalTlsCert(root);
-    httpsServer = createHttpsServer({ key, cert }, handleRequest);
-
-    httpServer.listen(0, '127.0.0.1', () => {
-      const internalHttpPort = httpServer.address().port;
-      httpsServer.listen(httpsPort, host, () => {
-        const internalHttpsPort = httpsServer.address().port;
-        muxServer = createNetServer((client) => {
-          client.once('data', (chunk) => {
-            const targetPort = chunk[0] === 0x16 ? internalHttpsPort : internalHttpPort;
-            const upstream = netConnect(targetPort, '127.0.0.1');
-            upstream.on('error', () => client.destroy());
-            client.on('error', () => upstream.destroy());
-            upstream.write(chunk);
-            client.pipe(upstream);
-            upstream.pipe(client);
-          });
-          client.on('error', () => {});
-        });
-        muxServer.listen(port, host, () => {
-          console.log(`Momo Web listening (HTTP + HTTPS) on http://localhost:${port}`);
-          for (const ip of ips) {
-            console.log(`Momo Web LAN HTTPS (PC/Mobile Mic OK): https://${ip}:${port} (alias :${httpsPort})`);
-          }
-        });
-      });
-    });
-  } catch (e) {
-    console.warn('Local HTTPS disabled:', e?.message || e);
-    httpServer.listen(port, host, () => {
-      console.log(`Momo Web HTTP listening on http://localhost:${port}`);
-    });
-  }
-} else {
-  httpServer.listen(port, host, () => {
-    console.log(`Momo Web HTTP listening on http://localhost:${port}`);
-  });
-}
+const server = createServer(handleRequest);
+server.listen(port, host, () => {
+  console.log(`Momo Web listening on ${PUBLIC_URL} (port ${port})`);
+});
 
 function shutdown() {
-  supertonic.close();
-  if (muxServer) muxServer.close(() => {});
-  if (httpsServer) httpsServer.close(() => {});
-  httpServer.close(() => process.exit(0));
+  server.close(() => process.exit(0));
 }
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, shutdown);

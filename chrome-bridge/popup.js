@@ -36,9 +36,7 @@ function isMomoTab(url, serverUrl, title = '') {
     const s = new URL(serverUrl || DEFAULT_SERVER);
     if (u.origin === s.origin) return true;
     if (/momo\s*[·|]\s*ai|momo\s*아바타/i.test(String(title || ''))) return true;
-    if (/momo-3d-avatar\.onrender\.com/i.test(u.hostname)) return true;
-    const localHosts = new Set(['localhost', '127.0.0.1']);
-    return localHosts.has(u.hostname) && localHosts.has(s.hostname) && (u.port || '80') === (s.port || '80');
+    return /momo-3d-avatar\.onrender\.com/i.test(u.hostname);
   } catch {
     return false;
   }
@@ -135,13 +133,17 @@ chrome.storage.local.get({
   boundTitle: '',
   lastLog: ''
 }, (d) => {
-  $('serverUrl').value = d.serverUrl;
+  const cleanUrl = (!d.serverUrl || /^https?:\/\/(127\.0\.0\.1|localhost|192\.168\.|10\.)/i.test(d.serverUrl))
+    ? DEFAULT_SERVER
+    : d.serverUrl;
+  if (cleanUrl !== d.serverUrl) chrome.storage.local.set({ serverUrl: cleanUrl });
+  $('serverUrl').value = cleanUrl;
   $('roomInput').value = d.room || '';
   $('enabled').checked = d.enabled !== false;
   $('avatarOnly').checked = d.avatarOnly === true;
   if (d.lastLog) $('log').textContent = '최근: ' + d.lastLog;
   renderBound(d.boundTabId, d.boundTitle);
-  loadTabs(d.serverUrl, d.boundTabId);
+  loadTabs(cleanUrl, d.boundTabId);
   ping(true);
 });
 
