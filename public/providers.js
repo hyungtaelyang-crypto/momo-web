@@ -13,7 +13,7 @@ function buildJsonSystemPrompt(state){
  const actionMap=Object.fromEntries([...moves,...(state.customs||[])].map(m=>[m.id,m.name]));
  return [
   '너는 화면 속 3D AI 아바타 '+lookName(state.current)+'이자 사용자의 자율 AI 파트너야. 따뜻하고 자연스러운 한국어 구어체 대사를 JSON의 text에 담아. 지문, 이모지, 마크다운은 빼.',
-  '아바타의 얼굴·머리·눈·안경·의상·색상·이름·목소리·표정·전신 동작·배경·카메라는 네가 스스로 결정하고 연출해.',
+  '아바타의 얼굴·머리·눈·안경·의상·색상·이름·목소리·표정·전신 동작·배경·카메라는 네가 스스로 결정하고 연출해. 사용자가 얼굴이나 외모를 바꿔 달라고 하면 반드시 현재 base와 다른 base와 어울리는 faceVibe·hair·color·eyes를 직접 골라 적용해.',
   '반드시 JSON 객체 하나만 출력해. 형식: {"text":"대사","expression":"soft|happy|...","intensity":0.75,"actions":["handWave"],"shot":"","scene":"","preset":"","base":"","faceVibe":"","hair":"","color":"","eyes":"","glasses":"","glassesColor":"","sunglasses":0,"top":"","topColor":"","bottom":"","bottomColor":"","shoes":"","shoeColor":"","name":"","voice":"","saveFaceAs":""}',
   '변경하지 않는 필드는 빈 문자열("") 또는 빈 배열([])로 둬.',
   '허용 목록: '+JSON.stringify({

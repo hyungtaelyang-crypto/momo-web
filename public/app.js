@@ -88,7 +88,7 @@ async function api(path,body){
 let look=info.current;
 let provider=['gemini','openai','claude','custom'].includes(store.get('provider','gemini'))?store.get('provider','gemini'):'gemini';
 let geminiKey=store.get('geminiKey','');
-let geminiLiveModel=store.get('geminiLiveModel','gemini-4-live');
+let geminiLiveModel=store.get('geminiLiveModel','auto');
 let openaiKey=store.get('openaiKey','');
 let claudeKey=store.get('claudeKey','');
 let openaiModel=store.get('openaiModel','gpt-4.1-mini');
@@ -256,7 +256,11 @@ function startWebListenOnce(){
    if(isEchoOfRecentTts(clean)){
     return;
    }
-   sendToWebAiBridge(clean);
+   if(hasActiveProviderReady()){
+    send(clean);
+   }else{
+    sendToWebAiBridge(clean);
+   }
   }
  };
  rec.onerror=e=>{
@@ -283,12 +287,14 @@ function stopWebVoiceLoop(){
  updateWebVoiceBtn();
 }
 $('webVoiceBtn').onclick=()=>{
- if(webVoiceLoop){stopWebVoiceLoop();note('웹 AI 말하기를 멈췄어요.');return}
+ if(webVoiceLoop){stopWebVoiceLoop();note('음성 듣기를 멈췄어요.');return}
  if(geminiLive.active||geminiLive.connecting){geminiLive.stop(true);activeLive=null}
  if(openaiLive.active||openaiLive.connecting){openaiLive.stop(true);activeLive=null}
  webVoice.stop();
  webVoiceLoop=true;updateWebVoiceBtn();
- note('말씀하시면 딥시크 등 열린 웹 AI 채팅창으로 자동 전송돼요!');
+ note(hasActiveProviderReady()
+  ?'듣고 있어요! 편하게 말씀하시면 AI가 직접 답하고 얼굴·동작도 바꿀 수 있어요.'
+  :'말씀하시면 PC 크롬 확장으로 연결된 웹 AI 채팅창으로 전송돼요. (모바일은 상단 API 키 설정 사용)');
  startWebListenOnce();
 };
 
@@ -374,8 +380,24 @@ $('copyPromptBtn').onclick=copyWebPrompt;
 $('downloadBridgeBtn').onclick=()=>bridgeHelpDialog();
 
 function syncKeyPill(){
- // API keys are managed cleanly inside the pulldown menu (optional)
+ const pill=$('keyPill');
+ const readyKey=hasActiveProviderReady();
+ const labels={gemini:'Gemini',openai:'OpenAI',claude:'Claude',custom:'호환 AI'};
+ if(pill){
+  pill.classList.toggle('ready',readyKey);
+  pill.querySelector('span').textContent=readyKey?(labels[provider]+' 연결됨'):'API 키 설정';
+ }
+ if(!activeLive||!activeLive.active){
+  if(readyKey){
+   $('liveCallState').textContent=labels[provider]+' 준비됨';
+   $('liveCallState').classList.add('live');
+  }else if(bridgeReady){
+   $('liveCallState').textContent='웹 AI 브릿지 대기'+(bridgeRoom!=='default'?' ('+bridgeRoom+')':'');
+   $('liveCallState').classList.add('live');
+  }
+ }
 }
+if($('keyPill'))$('keyPill').onclick=()=>keyDialog();
 
 function updateLiveCallUI(st=liveCallState,detail=''){
  const isLive=st==='live',isConn=st==='connecting';
@@ -383,7 +405,7 @@ function updateLiveCallUI(st=liveCallState,detail=''){
  if(b){
   b.classList.toggle('live',isLive);
   b.classList.toggle('connecting',isConn);
-  b.querySelector('span').textContent=isLive?'통화 종료':isConn?'연결 중…':'실시간 통화 시작';
+  b.querySelector('span').textContent=isLive?'통화 종료':isConn?'연결 중…':'실시간 통화';
   b.firstElementChild.replaceWith(icon(isLive?'PhoneOff':'PhoneCall'));
   if(!isLive)b.style.setProperty('--lvl','0');
  }
@@ -404,10 +426,13 @@ function updateLiveCallUI(st=liveCallState,detail=''){
  $('liveBadge').querySelector('span').textContent=isLive?'실시간 통화 중':'연결 중…';
  if(isLive||isConn){
   $('liveCallState').textContent=isLive?(detail||'통화 중'):'연결 중…';
+ }else if(hasActiveProviderReady()){
+  const labels={gemini:'Gemini',openai:'OpenAI',claude:'Claude',custom:'호환 AI'};
+  $('liveCallState').textContent=labels[provider]+' 준비됨';
  }else if(!bridgeReady){
-  $('liveCallState').textContent='웹 AI 연결 대기';
+  $('liveCallState').textContent='API 키 · 웹 AI 대기';
  }
- $('liveCallState').classList.toggle('live',isLive||bridgeReady);
+ $('liveCallState').classList.toggle('live',isLive||hasActiveProviderReady()||bridgeReady);
  $('liveCallState').classList.toggle('connecting',isConn);
 }
 
@@ -416,9 +441,17 @@ async function toggleLiveCall(){
  if(geminiLive.active||geminiLive.connecting){geminiLive.stop();activeLive=null;return}
  if(openaiLive.active||openaiLive.connecting){openaiLive.stop();activeLive=null;return}
  if(provider==='openai'&&openaiKey){activeLive=openaiLive;if(!await openaiLive.start(openaiKey,{voice:openaiVoice}))activeLive=null;return}
+ if(provider==='gemini'&&geminiKey){activeLive=geminiLive;if(!await geminiLive.start(geminiKey,{voice:geminiVoiceOf(selectedVoice),model:geminiLiveModel}))activeLive=null;return}
  if(geminiKey){activeLive=geminiLive;if(!await geminiLive.start(geminiKey,{voice:geminiVoiceOf(selectedVoice),model:geminiLiveModel}))activeLive=null;return}
  if(openaiKey){activeLive=openaiLive;if(!await openaiLive.start(openaiKey,{voice:openaiVoice}))activeLive=null;return}
- note('메뉴에서 API 키를 설정하거나 아래 [말하기] 버튼으로 웹 AI와 바로 대화하세요.');
+ if(hasActiveProviderReady()){
+  webVoiceLoop=true;updateWebVoiceBtn();
+  note('연속 음성 대화를 시작했어요! 말씀하시면 AI가 답하고 목소리로 읽어줘요.');
+  startWebListenOnce();
+  return;
+ }
+ note('모바일·PC에서 확장 없이 바로 통화하려면 먼저 무료 Gemini API 키나 OpenAI 키를 입력해 주세요!');
+ keyDialog('gemini');
 }
 if($('liveCallBtn'))$('liveCallBtn').onclick=toggleLiveCall;
 if($('muteBtn'))$('muteBtn').onclick=()=>{
@@ -568,6 +601,14 @@ function toggleDanceMusic(){
  }catch{stopDanceMusic()}
 }
 window.addEventListener('pagehide',()=>{stopDanceMusic();geminiLive.stop(true);openaiLive.stop(true)});
+let wakeLock=null;
+async function keepAwake(){
+ if(!('wakeLock' in navigator)||document.hidden||wakeLock)return;
+ try{wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}catch{}
+}
+keepAwake();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)keepAwake()});
+window.addEventListener('pointerdown',keepAwake,{passive:true});
 
 function thumb(id,photoId=''){
  if(photoId){
@@ -641,7 +682,9 @@ function startChat(){
  liveBubbles.user=null;liveBubbles.assistant=null;
  $('messages').replaceChildren();
  message(
-  '안녕하세요! 저는 '+lookName(look)+'예요.\n크롬 확장(Momo Web AI Bridge)에서 원하는 웹 AI 채팅창을 선택해 연결하면, 아래 [말하기] 버튼이나 입력창으로 바로 대화하고 아바타의 표정·동작·외모·목소리까지 자유롭게 조종할 수 있어요.',
+  hasActiveProviderReady()
+   ?'안녕하세요! 저는 '+lookName(look)+'예요.\n위 [실시간 통화] 버튼으로 바로 음성 통화하거나 아래에 메시지를 보내 보세요. 얼굴·헤어·의상·목소리 변경도 저한테 맡겨 주세요!'
+   :'안녕하세요! 저는 '+lookName(look)+'예요.\n모바일이나 확장 없이 바로 쓰시려면 위 [API 키 설정]에 무료 Gemini 키(또는 OpenAI·Claude 키)를 넣고 [실시간 통화]나 채팅을 시작하세요. PC에서는 크롬 확장으로도 웹 AI와 연결할 수 있어요.',
   'assistant',false
  );
  $('starters').hidden=false;
@@ -686,8 +729,9 @@ async function send(messageText){
   return;
  }
 
- // Unified Web AI Bridge mode: route typed messages straight to the connected browser AI tab when bridge is active or no API key is configured
- if(bridgeReady||!hasActiveProviderReady()){
+ // Use direct API when an API key is configured (works on mobile & desktop without Chrome extension).
+ // Fall back to Web AI Bridge only when no API key is set.
+ if(!hasActiveProviderReady()){
   $('message').value='';$('message').style.height='';
   await sendToWebAiBridge(text);
   return;
@@ -712,6 +756,9 @@ async function send(messageText){
    pushActionPill('AI가 목소리를 '+selectedVoice+'로 선택했어요');
   }
   applyCue(cue,true);
+  if(cue.text&&webVoice.enabled&&(!activeLive||!activeLive.active)){
+   webVoice.speak(cue.text);
+  }
  }catch(e){
   createMessageNode(e.message||'오류가 발생했어요.','notice');
  }finally{
@@ -1530,10 +1577,7 @@ function connectBridge(){
   const es=bridgeEs=new EventSource('/api/events?room='+encodeURIComponent(bridgeRoom));
   es.addEventListener('ready',()=>{
    bridgeReady=true;
-   if(!activeLive||!activeLive.active){
-    $('liveCallState').textContent='웹 AI 브릿지 연결됨'+(bridgeRoom!=='default'?' ('+bridgeRoom+')':'');
-    $('liveCallState').classList.add('live');
-   }
+   syncKeyPill();
   });
   es.addEventListener('momo',ev=>{
    try{

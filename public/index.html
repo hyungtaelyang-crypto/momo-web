@@ -11,8 +11,9 @@
   <span class="badge">AI LIVE</span>
  </div>
  <div class="tools">
-  <button id="downloadBridgeBtn" class="pill" title="웹 AI 연동용 크롬 확장 프로그램 다운로드 및 설치 안내"><i data-i="Download"></i><span>크롬 확장 받기</span></button>
-  <button id="copyPromptBtn" class="pill" title="모든 웹 AI 채팅창에 붙여넣을 아바타 제어 규칙 복사"><i data-i="Copy"></i><span>웹 AI 프롬프트 복사</span></button>
+  <button id="keyPill" class="pill" title="모바일·PC 직접 통화/채팅용 API 키 설정 (Gemini 무료 가능)"><i data-i="Sparkles"></i><span>API 키 설정</span></button>
+  <button id="downloadBridgeBtn" class="pill desktopOnly" title="PC 웹 AI 연동용 크롬 확장 프로그램 다운로드 및 설치 안내"><i data-i="Download"></i><span>크롬 확장 받기</span></button>
+  <button id="copyPromptBtn" class="pill desktopOnly" title="모든 웹 AI 채팅창에 붙여넣을 아바타 제어 규칙 복사"><i data-i="Copy"></i><span>웹 AI 프롬프트 복사</span></button>
   <button id="compactBtn" class="round" aria-label="아바타만 보기" title="아바타만 보기 (대화창 접기/펼치기)"><i data-i="Eye"></i></button>
   <div class="menuWrap">
    <button id="menuBtn" class="pill" aria-haspopup="menu" aria-expanded="false" title="메뉴 열기"><i data-i="SlidersHorizontal"></i><span>메뉴</span><i data-i="ChevronDown"></i></button>
@@ -42,7 +43,9 @@
   </div>
   <div class="topRight">
    <div id="callBar" class="glass" aria-label="음성 대화 제어">
-    <button id="webVoiceBtn" class="callMain" title="연결된 웹 AI 채팅창에 말로 대화하기"><i data-i="Mic"></i><span>말하기</span></button>
+    <button id="liveCallBtn" class="callMain" title="실시간 AI 음성 통화 시작/종료 (Gemini · OpenAI)"><i data-i="PhoneCall"></i><span>실시간 통화</span></button>
+    <button id="muteBtn" class="round" hidden aria-label="마이크 음소거" title="마이크 음소거"><i data-i="Mic"></i></button>
+    <button id="webVoiceBtn" class="callSub" title="음성으로 말하기 (API 키 또는 PC 웹 AI 브릿지)"><i data-i="Mic"></i><span>말하기</span></button>
     <button id="ttsBtn" class="round" aria-label="TTS 음성 읽기 켜기/끄기 (끄면 아바타 조종 전용)" title="TTS 음성 읽기 켜기/끄기 (외부 AI 자체 음성 사용 시 끄기)"><i data-i="Volume2"></i></button>
     <button id="voiceSettingsBtn" class="round" aria-label="목소리 설정" title="TTS 목소리 · 속도 · 음높이 설정"><i data-i="AudioLines"></i></button>
    </div>

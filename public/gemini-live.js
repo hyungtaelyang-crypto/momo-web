@@ -140,7 +140,10 @@ export class GeminiLiveCall {
  }
 
  setGain(g){this.gain=Math.min(2,Math.max(.3,Number(g)||1.15))}
- setVoice(v){if(LIVE_VOICES[v])this.voice=v}
+ setVoice(v){
+  const mapped=LIVE_VOICES[v]?.gemini;
+  if(mapped)this.voice=mapped;
+ }
  setPreferredModel(m){this.preferredModel=String(m||'gemini-4-live').trim()||'gemini-4-live'}
  setMuted(m){this.muted=!!m;return this.muted}
 
@@ -154,7 +157,10 @@ export class GeminiLiveCall {
   const key=String(apiKey||this.apiKey||'').trim();
   if(!key){this.notify('먼저 Gemini API 키(AIza…)를 입력해 주세요.');return false}
   this.apiKey=key;
-  if(voice&&LIVE_VOICES[voice])this.voice=voice;
+  if(voice){
+   const mapped=LIVE_VOICES[voice]?.gemini;
+   if(mapped)this.voice=mapped;
+  }
   if(model)this.setPreferredModel(model);
 
   const savedMedia=reuseMedia&&this.stream&&this.inCtx&&this.outCtx&&this.analyser
@@ -218,17 +224,18 @@ export class GeminiLiveCall {
    return false;
   }
 
-  // Fast low-latency setup attempts (thinking off/minimal + fast VAD -> safe fallbacks incl. minimal setup)
+  // Always prioritize setups WITH avatar control tools before falling back to voice-only
   const attempts=[];
   for(const m of disc.models.slice(0,5)){
    attempts.push({model:m,apiVersion:'v1beta',withTools:true,withTranscription:true,fastTuning:true,voice:this.voice});
    attempts.push({model:m,apiVersion:'v1beta',withTools:true,withTranscription:true,fastTuning:false,voice:this.voice});
    attempts.push({model:m,apiVersion:'v1beta',withTools:true,withTranscription:false,fastTuning:false,voice:this.voice});
+   attempts.push({model:m,apiVersion:'v1beta',withTools:true,withTranscription:false,fastTuning:false,voice:''});
+  }
+  for(const m of disc.models.slice(0,3)){
+   attempts.push({model:m,apiVersion:'v1alpha',withTools:true,withTranscription:false,fastTuning:false,voice:this.voice});
    attempts.push({model:m,apiVersion:'v1beta',withTools:false,withTranscription:false,fastTuning:false,voice:this.voice});
    attempts.push({model:m,apiVersion:'v1beta',withTools:false,withTranscription:false,fastTuning:false,voice:''});
-  }
-  if(disc.models[0]){
-   attempts.push({model:disc.models[0],apiVersion:'v1alpha',withTools:true,withTranscription:false,fastTuning:false,voice:this.voice});
   }
 
   let lastReason='';
@@ -243,7 +250,8 @@ export class GeminiLiveCall {
     this.connecting=false;
     this.active=true;
     this._startMicStreaming(sid);
-    this.onStatus('live',att.model+' · '+(att.voice||'기본음성'));
+    this.onStatus('live',att.model+(att.withTools?' · 아바타 제어':' · 음성 전용'));
+    if(!att.withTools)this.onActionLog('참고: 이 모델은 음성 전용으로 연결됐어요. 얼굴·동작 제어는 채팅창이나 말하기 버튼을 함께 써 보세요.');
     if(!reuseMedia){
      if(this.preferredModel!=='auto'&&att.model!==this.preferredModel){
       const why=failLog.slice(0,2).join(' / ');
@@ -430,7 +438,10 @@ export class GeminiLiveCall {
       Promise.resolve().then(()=>this.onCue(cmd)).catch(()=>{});
      }
      if(summary)this.onActionLog(summary);
-     if(nextVoice&&nextVoice!==this.voice)pendingVoice=nextVoice;
+     if(nextVoice){
+      const gemV=LIVE_VOICES[nextVoice]?.gemini||nextVoice;
+      if(gemV!==this.voice)pendingVoice=nextVoice;
+     }
      responses.push({
       id:fc.id,
       name:fc.name,
@@ -447,10 +458,11 @@ export class GeminiLiveCall {
     clearTimeout(this.voiceSwitchTimer);
     this.voiceSwitchTimer=setTimeout(()=>{
      if(sid!==this.sessionId||!this.active)return;
-     this.voice=pendingVoice;
+     const gemV=LIVE_VOICES[pendingVoice]?.gemini||this.voice;
+     this.voice=gemV;
      this.onVoiceChange(pendingVoice);
      this.start(this.apiKey,{
-      voice:pendingVoice,
+      voice:gemV,
       reuseMedia:true,
       introHint:`방금 내 목소리를 ${pendingVoice}로 바꿨어. 새 목소리로 짧고 자연스럽게 인사해 줘.`
      });
