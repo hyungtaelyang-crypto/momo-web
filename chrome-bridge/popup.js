@@ -81,9 +81,13 @@ async function loadTabs(serverUrl, boundTabId) {
 }
 
 function ping(allowAutoDetect = false) {
-  $('status').textContent = '확인 중…';
+  $('status').textContent = '연결 중…';
   $('status').classList.remove('on');
+  const slowTimer = setTimeout(() => {
+    if ($('status').textContent === '연결 중…') $('status').textContent = '서버 깨우는 중…';
+  }, 2500);
   chrome.runtime.sendMessage({ type: 'MOMO_PING' }, (res) => {
+    clearTimeout(slowTimer);
     if (res?.ok) {
       if (allowAutoDetect && (res.bridgeClients ?? 0) === 0) {
         chrome.runtime.sendMessage({ type: 'MOMO_DETECT_SERVER' }, (det) => {

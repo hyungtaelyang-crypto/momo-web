@@ -212,6 +212,15 @@ function pushOutbox(room, text) {
   return item;
 }
 
+function reqOrigin(req) {
+  const hostHdr = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  const proto = String(req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim();
+  if (hostHdr && !/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(hostHdr)) {
+    return `${proto}://${hostHdr}`.replace(/\/+$/, '');
+  }
+  return PUBLIC_URL;
+}
+
 function setBridgeCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -290,7 +299,7 @@ setInterval(() => {
       try { client.write(': ping\n\n'); } catch { room.sseClients.delete(client); }
     }
   }
-}, 20000).unref();
+}, 15000).unref();
 
 async function handleBridgePost(req, res) {
   setBridgeCors(res);
@@ -332,6 +341,7 @@ function handleEvents(req, res) {
     'Connection': 'keep-alive',
     'X-Accel-Buffering': 'no'
   });
+  res.flushHeaders?.();
   res.write(`event: ready\ndata: ${JSON.stringify({ ok: true, room: room.id })}\n\n`);
   room.sseClients.add(res);
   req.on('close', () => room.sseClients.delete(res));
@@ -423,14 +433,15 @@ function handleRequest(req, res) {
 
   if (pathname === '/healthz' || pathname === '/api/health') {
     setBridgeCors(res);
-    const u = new URL(req.url || '/healthz', PUBLIC_URL);
+    const origin = reqOrigin(req);
+    const u = new URL(req.url || '/healthz', origin);
     const room = getRoom(u.searchParams.get('room'));
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(req.method === 'HEAD' ? '' : JSON.stringify({
       ok: true,
       app: 'momo-web',
-      version: '5.0.0',
-      publicUrl: PUBLIC_URL,
+      version: '5.0.1',
+      publicUrl: origin,
       port,
       room: room.id,
       activeRooms: rooms.size,
@@ -478,6 +489,9 @@ function handleRequest(req, res) {
 }
 
 const server = createServer(handleRequest);
+// Render load-balancer recommended timeouts (prevent 502 on keep-alive reuse)
+server.keepAliveTimeout = 120000;
+server.headersTimeout = 125000;
 server.listen(port, host, () => {
   console.log(`Momo Web listening on ${PUBLIC_URL} (port ${port})`);
 });

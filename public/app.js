@@ -947,7 +947,7 @@ async function bridgeHelpDialog(){
  const dlBtn=btn('크롬 확장 패키지 다운로드 (.zip)',()=>{
   const a=document.createElement('a');
   a.href='/download/momo-web-ai-bridge.zip';
-  a.download='momo-web-ai-bridge-v1.2.2.zip';
+  a.download='momo-web-ai-bridge-v1.2.3.zip';
   a.click();
   note('크롬 확장 패키지(.zip) 다운로드를 시작했어요!');
  },'primary','Download');
@@ -1553,6 +1553,16 @@ function connectBridge(){
  }
 }
 connectBridge();
+// Keep Render server awake & recover SSE cleanly after tab sleep or network switch
+setInterval(()=>{
+ if(!document.hidden){
+  fetch('/healthz?room='+encodeURIComponent(bridgeRoom),{cache:'no-store'}).catch(()=>{});
+ }
+},240000);
+window.addEventListener('online',()=>connectBridge());
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&(!bridgeEs||bridgeEs.readyState===EventSource.CLOSED))connectBridge();
+});
 
 let last=0;
 function loop(now){

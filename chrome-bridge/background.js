@@ -141,12 +141,12 @@ async function startBgOutboxLoop() {
       }
       try {
         if (bgOutboxSeq < 0) {
-          const hr = await fetch(`${cfg.serverUrl}/healthz?room=${encodeURIComponent(cfg.room)}`, { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+          const hr = await fetch(`${cfg.serverUrl}/healthz?room=${encodeURIComponent(cfg.room)}`, { cache: 'no-store', signal: AbortSignal.timeout(20000) });
           if (hr.ok) {
             const hj = await hr.json();
             if (typeof hj.outboxSeq === 'number') bgOutboxSeq = hj.outboxSeq;
           } else {
-            await new Promise((r) => setTimeout(r, 2000));
+            await new Promise((r) => setTimeout(r, 2500));
             continue;
           }
         }
@@ -312,7 +312,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
         for (const c of candidates) {
           try {
-            const r = await fetch(`${c.origin}/healthz`, { cache: 'no-store', signal: AbortSignal.timeout(2500) });
+            const r = await fetch(`${c.origin}/healthz`, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
             if (r.ok) {
               const j = await r.json().catch(() => null);
               if (j?.app === 'momo-web') {
@@ -335,7 +335,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     (async () => {
       const cfg = await getConfig();
       try {
-        const r = await fetch(`${cfg.serverUrl}/healthz?room=${encodeURIComponent(cfg.room)}`, { cache: 'no-store', signal: AbortSignal.timeout(6000) });
+        const r = await fetch(`${cfg.serverUrl}/healthz?room=${encodeURIComponent(cfg.room)}`, { cache: 'no-store', signal: AbortSignal.timeout(25000) });
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const j = await r.json();
         sendResponse({ ok: true, serverUrl: cfg.serverUrl, room: cfg.room, ...j });
@@ -394,7 +394,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(8000)
+          signal: AbortSignal.timeout(20000)
         });
         const j = await r.json().catch(() => ({}));
         if (r.ok && j.ok) {
