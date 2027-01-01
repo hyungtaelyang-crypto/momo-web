@@ -1,5 +1,6 @@
 // Loads assets/human.*, applies person, sliders and expressions on the CPU, skins and computes normals on the GPU.
 // Every deformed vertex (body and garments) ends up in posTex / nrmTex; all materials fetch from there by geometry index.
+import { positionChest } from '../../torso.js';
 import { Program, texture, target, fullscreen, FULL_VS, download } from './gl.js';
 import { mul, rotAbout, ident } from './math.js';
 import { Heel } from './heel.js';
@@ -217,6 +218,7 @@ export class Human {
     D.bodySliders.forEach((n, s) => { const w = this.amount(n); if (!w) return; const o = s * nBody * 3; for (let i = 0; i < nBody * 3; i++) rest[i] += w * a.bodyDelta[o + i]; for (let j = 0; j < 48; j++) this.joints[j] += w * a.bodyJoint[s * 48 + j]; });
     this.mixed().forEach((w, s) => { if (!w) return; const I = a.mixIdx, D = a.mixDelta, o = s * I.length; for (let i = 0; i < I.length; i++) rest[I[i] * 3 + 2] += w * D[o + i]; });
     for (let e = 0; e < 2; e++) { const c = eyeMove[e]; for (const v of ev[e]) for (let k = 0; k < 3; k++) c[k] += (rest[v * 3 + k] - this.personBase[v * 3 + k]) / ev[e].length; this.eyes[e] = [0, 1, 2].map(k => this.personEyes[e][k] + c[k]).concat(this.personEyes[e][3]); const j = 6 + e; for (let k = 0; k < 3; k++) this.joints[j * 3 + k] = this.eyes[e][k]; }
+    positionChest(this);
     this._updateLegJoints();
     for (const g of this.extras) {           // garments follow the body's shape change; left alone when nothing they lie on has moved, e.g. while a face slider is dragged
       const U = g.near ||= Uint16Array.from(new Set(g.bindIdx)), seen = g.seen ||= new Float32Array(U.length * 3).fill(9); let far = false; for (let i = 0; i < U.length; i++) for (let k = 0; k < 3; k++) if (Math.abs(rest[U[i] * 3 + k] - seen[i * 3 + k]) > 4e-5) far = true; if (!far) { if (g.flat) rest.set(g.flat, g.off * 3); continue; } for (let i = 0; i < U.length; i++) for (let k = 0; k < 3; k++) seen[i * 3 + k] = rest[U[i] * 3 + k];

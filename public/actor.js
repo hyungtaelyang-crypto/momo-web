@@ -183,6 +183,11 @@ export class Actor {
            if(n!==h.sliders.face[key])h.setFace(key,n);
          }else params.skin[key]=value??original.skin[key]??meta.initial;
        }
+       const isFemale=(h.sliders.body.figure??0)<-.25;
+       const wantBustH=isFemale?.82:0,wantBustP=isFemale?-.12:0;
+       if(h.bustHeight!==wantBustH||h.bustProjection!==wantBustP){
+         h.bustHeight=wantBustH;h.bustProjection=wantBustP;h.dirtyShape=true;
+       }
        this.look=next;
        if(groomChanged){
          this.busy=true;

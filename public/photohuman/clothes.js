@@ -171,10 +171,22 @@ export async function create(engine) {
     const carry = fig > 0 ? g.carryM : g.carry; let moved = 0; for (let i = 0; i < n * 3; i++) { D[i] = rest[o + i] - g.base[i] - (fig && fig * carry[i]); moved = Math.max(moved, Math.abs(D[i])); } if (moved < 1e-5 && !g.def.sleeveless) { for (let i = 0; i < n * 3; i++) rest[o + i] = b0[i]; return; }
     if (g.def.kind === 'shoes') return shoes(h, g, D, E);
     const on = smooth(0, .012, moved);   // on the body it was draped on a garment is drawn as it is; what follows sets in with the first centimetre of difference, or the first touch of a slider would make the cloth jump
-    const top = g.def.kind === 'top', chest = top && fig > 0; if (chest) average(A[1], D, M);
+    const top = g.def.kind === 'top', chest = top && fig > 0, femaleLift = top && fig < 0 && Math.abs(h.bustHeight || 0) > .05;
+    if (chest || femaleLift) average(A[1], D, M);
     average(A[0], D, E); average(A[0], E, D); average(A[1], D, E); average(A[1], E, D);
-    if (chest) {   // what lies on a man's chest follows it closely: evened out over 6 cm it would stand off again at the fullest part
-      average(A[1], M, E); for (let i = 0; i < n; i++) { const q = i * 3, y = g.base[q + 1], w = fig * smooth(1.14, 1.22, y) * (1 - smooth(1.34, 1.4, y)) * smooth(0, .06, g.base[q + 2]) * (1 - smooth(.006, .014, g.gap[i])); for (let k = q; w && k < q + 3; k++) D[k] += w * (E[k] - D[k]); }
+    if (chest || femaleLift) {   // keep chest lift & contour crisp instead of washing it out over 6 cm
+      average(A[1], M, E);
+      if (chest) {
+        for (let i = 0; i < n; i++) { const q = i * 3, y = g.base[q + 1], w = fig * smooth(1.14, 1.22, y) * (1 - smooth(1.34, 1.4, y)) * smooth(0, .06, g.base[q + 2]) * (1 - smooth(.006, .014, g.gap[i])); for (let k = q; w && k < q + 3; k++) D[k] += w * (E[k] - D[k]); }
+      }
+      if (femaleLift) {
+        const kLift = Math.abs(fig) * Math.min(1, Math.abs(h.bustHeight || 0));
+        for (let i = 0; i < n; i++) {
+          const q = i * 3, y = g.base[q + 1], x = Math.abs(g.base[q]), z = g.base[q + 2];
+          const w = kLift * smooth(1.10, 1.20, y) * (1 - smooth(1.36, 1.45, y)) * smooth(.01, .07, z) * (1 - smooth(.14, .21, x));
+          for (let k = q; w && k < q + 3; k++) D[k] += w * (E[k] - D[k]);
+        }
+      }
     }
     if (top && !g.def.tight) { E.fill(0); hang(h, g, b0, D, E); average(A[1], E, M); for (let i = 0; i < n * 3; i++) D[i] += on * M[i]; }
     const strap = y => g.def.tight ? smooth(1.39, 1.45, y) : 0;   // the narrow strap of a halter goes with the skin right under it: evened out over 6 cm it would stand off the neck like a collar
