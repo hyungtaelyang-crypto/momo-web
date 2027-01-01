@@ -49,14 +49,14 @@ export class Actor {
    this.mirrorSmooth={};
    this.dynCam={yaw:0,pitch:0,dist:0,drop:0,focus:0,quiet:0};
    this.scene='office';this.shot='bust';this.zoom=shots.bust.zoom;this.camState=null;
-   this.orbitYaw=0;this.orbitPitch=0;this.orbitScale=1;this.orbitY=0;this.followCam=true;this.autoCam=true;
+   this.orbitYaw=0;this.orbitPitch=0;this.orbitScale=1;this.orbitX=0;this.orbitY=0;this.followCam=true;this.autoCam=true;
    this.quality='auto';this.scale=1;this.frameTimes=[];
  }
  setShot(id){
-   if(shots[id]){this.shot=id;this.zoom=shots[id].zoom;this.orbitScale=1;this.orbitY=0;}
+   if(shots[id]){this.shot=id;this.zoom=shots[id].zoom;this.orbitScale=1;this.orbitX=0;this.orbitY=0;}
  }
  resetOrbit(){
-   this.orbitYaw=0;this.orbitPitch=0;this.orbitScale=1;this.orbitY=0;
+   this.orbitYaw=0;this.orbitPitch=0;this.orbitScale=1;this.orbitX=0;this.orbitY=0;
  }
  notifyAI(sec=3.5){
    this.aiHold=Math.max(this.aiHold,sec);
@@ -68,8 +68,13 @@ export class Actor {
    this.orbitYaw=clamp(this.orbitYaw-dx*.32,-85,85);
    this.orbitPitch=clamp(this.orbitPitch+dy*.22,-22,36);
  }
+ pan(dx,dy){
+   const k=(this.camState?.dist||1.8)*.0012;
+   this.orbitX=clamp(this.orbitX-dx*k,-.65,.65);
+   this.orbitY=clamp(this.orbitY+dy*k,-.95,.65);
+ }
  panY(dy){
-   this.orbitY=clamp(this.orbitY+dy*.0022,-.75,.45);
+   this.pan(0,dy);
  }
  wheelZoom(delta){
    this.orbitScale=clamp(this.orbitScale*(1+delta*.0012),.45,2.6);
@@ -229,18 +234,20 @@ export class Actor {
      dYaw=this.dynCam.yaw;dPitch=this.dynCam.pitch;dDist=this.dynCam.dist;dDrop=this.dynCam.drop;
    }
    const wantDist=clamp((spec.dist+dDist)*this.orbitScale,.68,5.4);
-   const wantY=clamp(eyeY-(spec.drop+dDrop)+this.orbitY,.45,eyeY+.12);
+   const wantX=clamp(this.orbitX,-.65,.65);
+   const wantY=clamp(eyeY-(spec.drop+dDrop)+this.orbitY,.35,eyeY+.28);
    const wantPitch=clamp(spec.pitch+this.orbitPitch+dPitch,-20,40);
    const wantYaw=clamp(this.orbitYaw+dYaw,-85,85);
-   if(!this.camState){this.camState={dist:wantDist,y:wantY,pitch:wantPitch,yaw:wantYaw}}
+   if(!this.camState){this.camState={dist:wantDist,x:wantX,y:wantY,pitch:wantPitch,yaw:wantYaw}}
    else{
      const k=1-Math.exp(-dt*9.5);
      this.camState.dist+=(wantDist-this.camState.dist)*k;
+     this.camState.x+=(wantX-this.camState.x)*k;
      this.camState.y+=(wantY-this.camState.y)*k;
      this.camState.pitch+=(wantPitch-this.camState.pitch)*k;
      this.camState.yaw+=(wantYaw-this.camState.yaw)*k;
    }
-   c.target=[0,this.camState.y,eyeZ];c.dist=this.camState.dist;c.pitch=this.camState.pitch;c.yaw=this.camState.yaw;
+   c.target=[this.camState.x,this.camState.y,eyeZ];c.dist=this.camState.dist;c.pitch=this.camState.pitch;c.yaw=this.camState.yaw;
    c.fov=23;
  }
  update(dt,values,speech,acting=false){

@@ -485,14 +485,16 @@ document.onfullscreenchange=()=>{
 };
 
 {
- const cv=$('person');const ptrs=new Map();let pinchDist=0,lastTap=0,lastTapPos=[0,0],moved=false;
+ const cv=$('person');const ptrs=new Map();let pinchDist=0,pinchMid=null,wasPinch=false,lastTap=0,lastTapPos=[0,0],moved=false;
  const pairDist=()=>{const [a,b]=[...ptrs.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+ const pairMid=()=>{const [a,b]=[...ptrs.values()];return [(a.x+b.x)/2,(a.y+b.y)/2]};
  cv.onpointerdown=e=>{
   if(!ready)return;
   cv.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.shiftKey||e.button===2});
   moved=false;
-  if(ptrs.size===2)pinchDist=pairDist();
+  if(ptrs.size===2){pinchDist=pairDist();pinchMid=pairMid();wasPinch=true}
+  else if(ptrs.size===1){wasPinch=false}
   cv.classList.add('grabbing');
  };
  cv.onpointermove=e=>{
@@ -501,18 +503,20 @@ document.onfullscreenchange=()=>{
   if(Math.hypot(dx,dy)>3)moved=true;
   cur.x=e.clientX;cur.y=e.clientY;
   if(ptrs.size===2){
-   const d=pairDist();
+   const d=pairDist(),mid=pairMid();
    if(pinchDist>10&&d>10)actor.orbitScale=Math.max(.45,Math.min(2.6,actor.orbitScale*(pinchDist/d)));
-   pinchDist=d;
-  }else if(ptrs.size===1){
-   if(cur.pan)actor.panY(dy);else actor.orbit(dx,dy);
+   if(pinchMid)actor.pan(mid[0]-pinchMid[0],mid[1]-pinchMid[1]);
+   pinchDist=d;pinchMid=mid;
+  }else if(ptrs.size===1&&!wasPinch){
+   if(cur.pan)actor.pan(dx,dy);else actor.orbit(dx,dy);
   }
  };
  const endPtr=e=>{
   if(!ptrs.has(e.pointerId))return;
   ptrs.delete(e.pointerId);
-  if(ptrs.size<2)pinchDist=0;
+  if(ptrs.size<2){pinchDist=0;pinchMid=null}
   if(ptrs.size===0){
+   wasPinch=false;
    cv.classList.remove('grabbing');
    if(!moved&&e.type==='pointerup'){
     const now=performance.now();

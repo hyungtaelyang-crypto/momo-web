@@ -34,15 +34,15 @@ const mime = {
 const NEURAL_VOICES = ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5'];
 const EDGE_VOICE_MAP = {
   F1: { name: 'ko-KR-SunHiNeural', pitch: '+0Hz', rateDelta: 0 },
-  F2: { name: 'ko-KR-SunHiNeural', pitch: '+4Hz', rateDelta: 3 },
-  F3: { name: 'ko-KR-SunHiNeural', pitch: '+8Hz', rateDelta: 7 },
-  F4: { name: 'ko-KR-SunHiNeural', pitch: '-3Hz', rateDelta: -4 },
-  F5: { name: 'ko-KR-SunHiNeural', pitch: '-7Hz', rateDelta: -2 },
-  M1: { name: 'ko-KR-InJoonNeural', pitch: '+5Hz', rateDelta: 3 },
-  M2: { name: 'ko-KR-InJoonNeural', pitch: '-6Hz', rateDelta: -4 },
-  M3: { name: 'ko-KR-HyunsuMultilingualNeural', pitch: '-2Hz', rateDelta: 2, fallback: 'ko-KR-InJoonNeural' },
-  M4: { name: 'ko-KR-HyunsuMultilingualNeural', pitch: '+0Hz', rateDelta: -2, fallback: 'ko-KR-InJoonNeural' },
-  M5: { name: 'ko-KR-InJoonNeural', pitch: '+8Hz', rateDelta: 5 }
+  F2: { name: 'ko-KR-SunHiNeural', pitch: '+24Hz', rateDelta: 5 },
+  F3: { name: 'en-US-AvaMultilingualNeural', pitch: '+10Hz', rateDelta: 4, fallback: 'ko-KR-SunHiNeural' },
+  F4: { name: 'en-US-EmmaMultilingualNeural', pitch: '-4Hz', rateDelta: -3, fallback: 'ko-KR-SunHiNeural' },
+  F5: { name: 'ko-KR-SunHiNeural', pitch: '-28Hz', rateDelta: -6 },
+  M1: { name: 'ko-KR-InJoonNeural', pitch: '+16Hz', rateDelta: 4 },
+  M2: { name: 'ko-KR-InJoonNeural', pitch: '-22Hz', rateDelta: -6 },
+  M3: { name: 'en-US-BrianMultilingualNeural', pitch: '-8Hz', rateDelta: 0, fallback: 'ko-KR-InJoonNeural' },
+  M4: { name: 'ko-KR-InJoonNeural', pitch: '-4Hz', rateDelta: -2 },
+  M5: { name: 'en-US-BrianMultilingualNeural', pitch: '+18Hz', rateDelta: 6, fallback: 'ko-KR-InJoonNeural' }
 };
 
 async function runEdgeVoice(voiceName, text, rateStr, pitchStr) {
