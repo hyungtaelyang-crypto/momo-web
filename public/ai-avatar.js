@@ -1,8 +1,8 @@
 import {faces,moves,channels} from './motion.js';
 import {
- people,hairStyles,eyes,colors,tops,bottoms,shoes,
+ people,hairStyles,beardStyles,eyes,colors,tops,bottoms,shoes,
  topColors,bottomColors,shoeColors,glassesStyles,glassesColors,lensColors,
- shapeFields,lookName
+ shapeFields,lookName,randomCharacter,parseGender
 } from './looks.js';
 import {shotNames,sceneNames} from './core.mjs';
 
@@ -110,52 +110,64 @@ export function resolveVoiceName(val){
 export const AI_TOOL_DECLARATIONS=[
  {
   name:'avatar_perform',
-  description:'Express emotion, full-body gesture/dance, backdrop scene, or camera framing while talking.',
+  description:'Express any emotion, full-body gesture/dance, custom keyframe choreography, music, backdrop scene, or 360-degree camera framing without restriction.',
   parameters:{
    type:'OBJECT',
    properties:{
-    expression:{type:'STRING',description:'Mood: soft, happy, joy, curious, surprised, shy, thinking, calm, amused, touched, excited, sad, worried, proud, neutral'},
-    intensity:{type:'NUMBER',description:'Expression strength 0.0 to 1.0 (default 0.75)'},
+    expression:{type:'STRING',description:'Mood (28): neutral, soft, happy, joy, shy, sad, angry, surprised, curious, wink, calm, proud, thinking, worried, afraid, excited, skeptical, tired, sleepy, pout, disgust, focused, whistle, sorry, puff, amused, touched, perplexed'},
+    intensity:{type:'NUMBER',description:'Expression strength 0.0 to 1.0'},
     actions:{
      type:'ARRAY',
      items:{type:'STRING'},
-     description:'Up to 3 gestures: handWave, hiBoth, nod, nodOnce, tilt, shake, greet, greetFlow, talkFlow, explainHands, openArms, chestHand, thinkPose, shrugHands, happyFlow, grooveFlow, cheer, fist, fistBoth, cutePose, wink, smile, laugh, bowDeep, spin, jump, jumpCheer, ballet, crouch, squat, stepWalk, stepDance, kneeBounce, kickPlayful'
+     description:'Up to 16 chained gestures: handWave, hiBoth, nod, nodOnce, tilt, shake, bow, greet, listen, explain, think, shrug, wink, winkLeft, smile, laugh, surprise, sigh, bashful, browLeft, browRight, brows, cheeks, pucker, scrunch, yawn, cutePose, lookLeft, lookRight, lookUp, lookDown, glance, around, blink, doubleBlink, closeEyes, eyeRoll, eyeSweep, swayHead, sideStepHand, explainHands, openArms, raiseRight, raiseLeft, chestHand, thinkPose, shrugHands, cheer, fistPump, fist, fistBoth, kneeBounce, squat, crouch, kickPlayful, jump, jumpCheer, bowDeep, stepWalk, stepDance, spin, ballet, talkFlow, happyFlow, thinkFlow, greetFlow, grooveFlow'
     },
+    speed:{type:'NUMBER',description:'Playback speed 0.2 to 4.0 (default 1.0)'},
+    dance_music:{type:'BOOLEAN',description:'Start (true) or stop (false) built-in beat music & dance'},
+    stop:{type:'BOOLEAN',description:'Stop current motion immediately'},
     shot:{type:'STRING',description:'Camera framing: closeup, portrait, bust, full'},
     scene:{type:'STRING',description:'Background: office, studio, beach, softbox, loft, forest, city, plainColor'},
-    camera_reset:{type:'BOOLEAN',description:'Reset manual camera orbit to front'}
+    camera_yaw:{type:'NUMBER',description:'Horizontal camera orbit -180 to 180 deg'},
+    camera_pitch:{type:'NUMBER',description:'Vertical camera angle -45 to 60 deg'},
+    camera_zoom:{type:'NUMBER',description:'Camera zoom multiplier 0.3 to 4.0'},
+    camera_reset:{type:'BOOLEAN',description:'Reset manual camera orbit to front'},
+    capture:{type:'BOOLEAN',description:'Set true to ask user permission for a live screenshot of your current 3D avatar to inspect and give feedback or refine your look.'},
+    capture_reason:{type:'STRING',description:'Short Korean reason shown in the permission prompt explaining why you want to see the avatar screenshot.'}
    }
   }
  },
  {
   name:'avatar_design',
-  description:'Create or customize the AI avatar itself: identity/name, face base, facial style, hair, eyes, glasses, outfit and colors, or voice.',
+  description:'Create a unique new AI avatar or finely sculpt any face, body, skin, makeup, hair, dye, beard, brows, lashes, eyes, glasses, outfit, or voice parameter with full creative freedom.',
   parameters:{
    type:'OBJECT',
    properties:{
-    name:{type:'STRING',description:'Character name chosen by the AI (1-20 chars, Korean/English)'},
-    preset:{type:'STRING',description:'Load a saved look by exact name (e.g. 엘리, 지아, 루미, 하린, 하린 로즈)'},
-    base:{type:'STRING',description:'Base human template. Female: mei, clara, freya, anjali, rosa, ingrid, helen, ellen, ruth. Male: nico, isaac, tomas, joel, marco, samuel, paul, kenji, walter, frank'},
-    face_vibe:{type:'STRING',description:'High-level facial preset: soft_cute, chic_sharp, warm_natural, doll_glam, cool_neutral, masculine_sharp'},
+    gender:{type:'STRING',description:'Character gender: female or male. Auto-generates a unique randomized face/body/style for that gender so characters never repeat.'},
+    random:{type:'BOOLEAN',description:'Set true to generate a brand-new randomized character (overlaid by any fields you specify).'},
+    name:{type:'STRING',description:'Original character name (1-32 chars, Korean/English)'},
     hair:{type:'STRING',description:'Hairstyle: bob, longwavy, long, medium, sidebob, ponytail, highpony, bun, lowbun, partbun, braids, short, sidepart, slick, fringe, curls, coils, afro, buzz, bald'},
     hair_color:{type:'STRING',description:'Hair color: natural, black, brown, chestnut, blond, grey, wine'},
-    eyes:{type:'STRING',description:'Eye color: darkbrown, brown, amber, hazel, green, blue, greyblue'},
-    eye_size:{type:'NUMBER',description:'Fine-tune eye size (-0.5 to 0.5)'},
-    jaw_width:{type:'NUMBER',description:'Fine-tune jaw width (-0.5 to 0.5, negative is slimmer)'},
-    lip_tint:{type:'NUMBER',description:'Lip color tint (0.0 to 0.8)'},
-    skin_tone:{type:'NUMBER',description:'Skin brightness (-0.5 to 0.5)'},
-    hair_length:{type:'NUMBER',description:'Hair length (0.5 to 1.4)'},
+    hair_dye:{type:'STRING',description:'Any custom hair dye color name or #RRGGBB hex (e.g. #e04882, #1d5fa7, silver, lavender)'},
+    hair_dye_amount:{type:'NUMBER',description:'Custom dye strength 0.0 to 1.0'},
+    beard:{type:'STRING',description:'Beard style: none, stubble, short, full, goatee, moustache'},
+    eyes:{type:'STRING',description:'Eye color preset (darkbrown, brown, amber, hazel, green, blue, greyblue) OR any #RRGGBB hex color'},
+    lip_color:{type:'STRING',description:'Custom lipstick color name or #RRGGBB hex'},
+    shape:{type:'OBJECT',description:'Fine sculpting sliders (full range): Face (-1..1): faceWidth, faceLength, cheeks, cheekbones, jawWidth, chinWidth, chinHeight, chinForward, foreheadHeight, foreheadSlope, masculine, earSize, earAngle, eyeSize, eyeSpacing, eyeTilt, browHeight, browRidge, browArch, browShade, noseLength, noseWidth, noseBridge, noseTip, noseTurn, mouthWidth, upperLip, lowerLip, lipForward | Body (-1..1): height, weight, muscle, figure, bust, shoulders, chest, waist, hips, neckSize, arms, legs | Skin: tone, warmth, redness (-1..1), freckles, blush, lipTint, lipGloss, stubble, scalp (0..1), wrinkles, softness, shine, pores, relief, fuzz (0..2) | Hair/Brows/Lashes/Eyes: hairLength (0.3..1.8), hairVolume, hairCurl, hairShine, hairSoftness, hairWind, hairGrey, hairRoots (0..1), hairPart (-1..1), hairDensity (0.3..1.3), beardLength (0.3..2), beardDensity (0..1.5), browDensity, browThickness, lashLength, lashDensity (0..1.6), lashCurl, irisSize (0.88..1.14), pupil, eyeRing, eyeWetness, eyeCatchlight, teeth (0..1)'},
     glasses:{type:'STRING',description:'Eyewear: none, round, rectangle, square, cateye, browline, aviator, halfrim, rimless'},
     glasses_color:{type:'STRING',description:'Frame color: black, tortoise, brown, navy, wine, green, honey, grey, gold, silver, rose, gunmetal, blackmetal'},
+    glasses_size:{type:'NUMBER',description:'Frame size 0.7 to 1.4'},
+    glasses_height:{type:'NUMBER',description:'Frame height -12 to 8'},
     sunglasses:{type:'NUMBER',description:'Sunglasses lens tint 0 (clear) to 1 (dark)'},
+    lens_color:{type:'STRING',description:'Lens color: grey, brown, green, blue, rose'},
     top:{type:'STRING',description:'Top or dress: minidress, velvetdress, knitdress, mididress, gown, velvetgown, swimsuit, swimtop, silkblouse, shirt, turtleneck, sweatshirt, hoodie, tee, singlet'},
-    top_color:{type:'STRING',description:'Top color name or #RRGGBB hex (e.g. black, ivory, rose, navy, emerald, #c92a48)'},
+    top_color:{type:'STRING',description:'Top color name or #RRGGBB hex'},
     bottom:{type:'STRING',description:'Bottom: miniskirt, denimskirt, woolskirt, midiskirt, longskirt, jeans, chinos, shorts, swimshorts'},
     bottom_color:{type:'STRING',description:'Bottom color name or #RRGGBB hex'},
     shoes:{type:'STRING',description:'Shoes: sneakers, flats, pumps, none'},
     shoe_color:{type:'STRING',description:'Shoe color name or #RRGGBB hex'},
-    voice:{type:'STRING',description:'AI voice preset: F1..F5 (5 distinct natural female voices), M1..M5 (5 distinct natural male voices), or Aoede, Kore, Leda, Zephyr, Puck, Charon, Fenrir, Orus'},
-    save_as:{type:'STRING',description:'Optional name to save this newly created look'}
+    voice:{type:'STRING',description:'Voice: F1..F5 (5 natural female voices), M1..M5 (5 natural male voices), or Aoede, Kore, Leda, Zephyr, Puck, Charon, Fenrir, Orus'},
+    save_as:{type:'STRING',description:'Optional name to save this look'},
+    capture:{type:'BOOLEAN',description:'Set true to ask user permission to capture and show you a screenshot after styling your avatar.'},
+    capture_reason:{type:'STRING',description:'Short Korean reason for the permission prompt.'}
    }
   }
  }
@@ -184,7 +196,7 @@ export function translateToolCall(name,args,state){
    const t=rawId.trim();
    const found=allMoves.find(m=>m.id===t||m.name===t||m.id.toLowerCase()===t.toLowerCase());
    if(found)actions.push(found.id);
-   if(actions.length>=8)break;
+   if(actions.length>=16)break;
   }
   if(actions.length){
    cmd.actions=actions;
@@ -193,11 +205,11 @@ export function translateToolCall(name,args,state){
   if(Array.isArray(a.frames)&&a.frames.length>=1){
    const cleanFrames=[];
    let lastMs=-1;
-   for(const f of a.frames.slice(0,36)){
-    if(!f||typeof f!=='object'||!f.values||typeof f.values!=='object'||lastMs>=30000)continue;
+   for(const f of a.frames.slice(0,120)){
+    if(!f||typeof f!=='object'||!f.values||typeof f.values!=='object'||lastMs>=120000)continue;
     let ms=Math.round(Number(f.ms));
     if(!Number.isFinite(ms))ms=lastMs+400;
-    ms=Math.min(30000,Math.max(lastMs+50,ms));
+    ms=Math.min(120000,Math.max(lastMs+30,ms));
     const vals={};
     for(const [ck,cv] of Object.entries(f.values)){
      if(!has(channels,ck))continue;
@@ -216,25 +228,25 @@ export function translateToolCall(name,args,state){
    }
   }
   if(typeof a.save_motion==='string'&&a.save_motion.trim()&&cmd.frames){
-   cmd.saveAs=a.save_motion.trim().slice(0,23);
+   cmd.saveAs=a.save_motion.trim().slice(0,32);
    notes.push('동작 저장: '+cmd.saveAs);
   }
   if(a.speed!==undefined&&Number.isFinite(Number(a.speed))){
-   cmd.speed=clamp(Number(a.speed),.4,2);
+   cmd.speed=clamp(Number(a.speed),.2,4);
   }
   if(shotNames.includes(a.shot)){cmd.shot=a.shot;notes.push('구도: '+a.shot)}
   if(sceneNames.includes(a.scene)){cmd.scene=a.scene;notes.push('배경: '+a.scene)}
   const cam={};
   if(a.camera&&typeof a.camera==='object'){
    if(a.camera.reset===true)cam.reset=true;
-   if(Number.isFinite(Number(a.camera.yaw)))cam.yaw=clamp(Number(a.camera.yaw),-85,85);
-   if(Number.isFinite(Number(a.camera.pitch)))cam.pitch=clamp(Number(a.camera.pitch),-22,36);
-   if(Number.isFinite(Number(a.camera.zoom)))cam.zoom=clamp(Number(a.camera.zoom),.45,2.6);
+   if(Number.isFinite(Number(a.camera.yaw)))cam.yaw=clamp(Number(a.camera.yaw),-180,180);
+   if(Number.isFinite(Number(a.camera.pitch)))cam.pitch=clamp(Number(a.camera.pitch),-45,60);
+   if(Number.isFinite(Number(a.camera.zoom)))cam.zoom=clamp(Number(a.camera.zoom),.3,4);
   }
   if(a.camera_reset===true)cam.reset=true;
-  if(a.camera_yaw!==undefined&&Number.isFinite(Number(a.camera_yaw)))cam.yaw=clamp(Number(a.camera_yaw),-85,85);
-  if(a.camera_pitch!==undefined&&Number.isFinite(Number(a.camera_pitch)))cam.pitch=clamp(Number(a.camera_pitch),-22,36);
-  if(a.camera_zoom!==undefined&&Number.isFinite(Number(a.camera_zoom)))cam.zoom=clamp(Number(a.camera_zoom),.45,2.6);
+  if(a.camera_yaw!==undefined&&Number.isFinite(Number(a.camera_yaw)))cam.yaw=clamp(Number(a.camera_yaw),-180,180);
+  if(a.camera_pitch!==undefined&&Number.isFinite(Number(a.camera_pitch)))cam.pitch=clamp(Number(a.camera_pitch),-45,60);
+  if(a.camera_zoom!==undefined&&Number.isFinite(Number(a.camera_zoom)))cam.zoom=clamp(Number(a.camera_zoom),.3,4);
   if(Object.keys(cam).length){cmd.camera=cam;notes.push(cam.reset?'카메라 정면':'카메라 조정')}
   // Allow legacy momo_act outfit shortcuts
   const legacyCl={};
@@ -242,7 +254,9 @@ export function translateToolCall(name,args,state){
   if(has(bottoms,a.bottom))legacyCl.bottom=a.bottom;
   if(has(shoes,a.shoes))legacyCl.shoes=a.shoes;
   if(Object.keys(legacyCl).length){cmd.face={clothes:legacyCl};notes.push('의상 변경')}
-  return {cmd,nextVoice,summary:notes.join(' · ')};
+  const captureRequest=a.capture===true?{reason:String(a.capture_reason||a.captureReason||'').trim()}:null;
+  if(captureRequest)notes.push('화면 캡처 요청');
+  return {cmd,nextVoice,summary:notes.join(' · '),captureRequest};
  }
 
  if(name==='avatar_design'){
@@ -254,44 +268,84 @@ export function translateToolCall(name,args,state){
    }
   }
   const patch={};
+  const sh={};
+  const gl={};
+  const cl={};
+  let rndVoice='';
+  const parsedGender=parseGender(a.gender);
+  const wantRandom=a.random===true||a.randomize===true||parsedGender==='random';
+  if((parsedGender||wantRandom)&&!cmd.selectFace&&!has(people,a.base)){
+   const rnd=randomCharacter({
+    gender:parsedGender==='random'?'':parsedGender,
+    excludeBase:state?.current?.base||''
+   });
+   patch.base=rnd.base;
+   patch.hair=rnd.hair;
+   patch.color=rnd.color;
+   patch.eyes=rnd.eyes;
+   Object.assign(sh,rnd.shape);
+   Object.assign(gl,rnd.glasses);
+   Object.assign(cl,rnd.clothes);
+   rndVoice=rnd.voice;
+   notes.push(rnd.gender==='male'?'새 남성 랜덤 캐릭터':'새 여성 랜덤 캐릭터');
+  }
   if(has(people,a.base)){patch.base=a.base;notes.push('얼굴: '+people[a.base])}
   if(has(hairStyles,a.hair)){patch.hair=a.hair;notes.push('헤어: '+hairStyles[a.hair])}
+  if(has(beardStyles,a.beard)){patch.beard=a.beard;notes.push('수염: '+beardStyles[a.beard])}
   const hc=a.hair_color??a.color;
   if(has(colors,hc)){patch.color=hc;notes.push('머리색: '+colors[hc])}
+  const dyeHex=resolveColorHex(a.hair_dye??a.hairDye);
+  if(dyeHex){patch.hairDye=dyeHex;notes.push('염색: '+dyeHex)}
+  const lipHex=resolveColorHex(a.lip_color??a.lipColor);
+  if(lipHex){patch.lipColor=lipHex;notes.push('입술색: '+lipHex)}
   if(has(eyes,a.eyes)){patch.eyes=a.eyes;notes.push('눈: '+eyes[a.eyes])}
+  else{
+   const eyeHex=resolveColorHex(a.eyes);
+   if(eyeHex){patch.eyes=eyeHex;notes.push('눈: '+eyeHex)}
+  }
 
-  const sh={};
   if(has(FACE_VIBES,a.face_vibe)){
    Object.assign(sh,FACE_VIBES[a.face_vibe]);
    notes.push('스타일: '+a.face_vibe);
   }
-  // Support ALL 44 shapeFields via nested `shape: {...}` AND flat camelCase/snake_case keys!
+  // Support ALL face/body/skin/hair/brow/lash/eye sliders via nested `shape`/`body` AND flat camelCase/snake_case keys!
+  let explicitShapeCount=0;
   const applyShapeVal=(shapeKey,rawVal)=>{
    if(rawVal===undefined||!has(shapeFields,shapeKey))return;
    const n=Number(rawVal);
    if(!Number.isFinite(n))return;
    const spec=shapeFields[shapeKey];
    sh[shapeKey]=clamp(n,spec.min,spec.max);
+   explicitShapeCount++;
   };
-  const aliasMap={skin_tone:'tone',skinTone:'tone',hair_length:'hairLength',hair_volume:'hairVolume',hair_curl:'hairCurl',hair_shine:'hairShine',hair_softness:'hairSoftness',hair_wind:'hairWind'};
-  if(a.shape&&typeof a.shape==='object'){
-   for(const [k,v] of Object.entries(a.shape)){
-    const camel=aliasMap[k]||k.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());
-    applyShapeVal(has(shapeFields,k)?k:camel,v);
+  const aliasMap={
+   skin_tone:'tone',skinTone:'tone',hair_length:'hairLength',hair_volume:'hairVolume',hair_curl:'hairCurl',
+   hair_shine:'hairShine',hair_softness:'hairSoftness',hair_wind:'hairWind',hair_grey:'hairGrey',hair_roots:'hairRoots',
+   hair_dye_amount:'hairDyeAmount',hair_part:'hairPart',hair_density:'hairDensity',
+   beard_length:'beardLength',beard_density:'beardDensity',brow_density:'browDensity',brow_thickness:'browThickness',
+   brow_arch:'browArch',brow_shade:'browShade',lash_length:'lashLength',lash_density:'lashDensity',lash_curl:'lashCurl',
+   iris_size:'irisSize',eye_ring:'eyeRing',eye_wetness:'eyeWetness',eye_catchlight:'eyeCatchlight',eye_redness:'eyeRedness',
+   neck_size:'neckSize',teeth_whiteness:'teeth'
+  };
+  for(const bag of [a.shape,a.body]){
+   if(bag&&typeof bag==='object'){
+    for(const [k,v] of Object.entries(bag)){
+     const camel=aliasMap[k]||k.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());
+     applyShapeVal(has(shapeFields,k)?k:camel,v);
+    }
    }
   }
   for(const [k,v] of Object.entries(a)){
-   if(k==='shape'||k==='base'||k==='hair'||k==='eyes'||k==='top'||k==='bottom'||k==='shoes')continue;
+   if(k==='shape'||k==='body'||k==='base'||k==='hair'||k==='beard'||k==='eyes'||k==='top'||k==='bottom'||k==='shoes'||k==='gender'||k==='random'||k==='randomize'||k==='hair_dye'||k==='hairDye'||k==='lip_color'||k==='lipColor')continue;
    const camel=aliasMap[k]||k.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());
    if(has(shapeFields,k))applyShapeVal(k,v);
    else if(has(shapeFields,camel))applyShapeVal(camel,v);
   }
   if(Object.keys(sh).length){
    patch.shape=sh;
-   if(!has(FACE_VIBES,a.face_vibe))notes.push('세부 외모 '+Object.keys(sh).length+'항목');
+   if(explicitShapeCount>0&&!has(FACE_VIBES,a.face_vibe))notes.push('세부 조형 '+explicitShapeCount+'항목');
   }
 
-  const gl={};
   const gObj=(a.glasses&&typeof a.glasses==='object')?a.glasses:null;
   const gStyle=gObj?gObj.style:a.glasses;
   const gColor=gObj?gObj.color:a.glasses_color;
@@ -301,13 +355,12 @@ export function translateToolCall(name,args,state){
   const gLens=gObj?gObj.tintColor:(a.lens_color??a.glasses_lens);
   if(has(glassesStyles,gStyle)){gl.style=gStyle;notes.push('안경: '+glassesStyles[gStyle])}
   if(has(glassesColors,gColor))gl.color=gColor;
-  if(gSize!==undefined&&Number.isFinite(Number(gSize)))gl.size=clamp(Number(gSize),.88,1.14);
-  if(gHeight!==undefined&&Number.isFinite(Number(gHeight)))gl.height=clamp(Number(gHeight),-8,3);
+  if(gSize!==undefined&&Number.isFinite(Number(gSize)))gl.size=clamp(Number(gSize),.7,1.4);
+  if(gHeight!==undefined&&Number.isFinite(Number(gHeight)))gl.height=clamp(Number(gHeight),-12,8);
   if(gTint!==undefined&&Number.isFinite(Number(gTint)))gl.tint=clamp(Number(gTint),0,1);
   if(has(lensColors,gLens))gl.tintColor=gLens;
   if(Object.keys(gl).length)patch.glasses=gl;
 
-  const cl={};
   const cObj=(a.clothes&&typeof a.clothes==='object')?a.clothes:null;
   const topVal=cObj?cObj.top:a.top;
   const topCol=cObj?cObj.topColor:(a.top_color??a.topColor);
@@ -329,49 +382,51 @@ export function translateToolCall(name,args,state){
   if(Object.keys(patch).length)cmd.face=patch;
 
   const cleanName=typeof a.name==='string'?a.name.trim():'';
-  if(cleanName&&/^[가-힣a-zA-Z0-9][가-힣a-zA-Z0-9 _-]{0,22}$/.test(cleanName)&&!Object.values(people).includes(cleanName)){
+  if(cleanName&&cleanName.length<=32){
    const exists=(state?.looks||[]).some(l=>l.name===cleanName);
    if(!exists||Object.keys(patch).length){
     cmd.saveFaceAs=cleanName;
     notes.push('이름: '+cleanName);
    }else if(!cmd.selectFace){
     cmd.selectFace=cleanName;
-    notes.push('프리셋: '+cleanName);
+    notes.push('불러오기: '+cleanName);
    }
   }
   const cleanSave=typeof a.save_as==='string'?a.save_as.trim():'';
-  if(cleanSave&&/^[가-힣a-zA-Z0-9][가-힣a-zA-Z0-9 _-]{0,22}$/.test(cleanSave)&&!Object.values(people).includes(cleanSave)){
+  if(cleanSave&&cleanSave.length<=32){
    cmd.saveFaceAs=cleanSave;
    notes.push('저장: '+cleanSave);
   }
 
-  const v=resolveVoiceName(a.voice);
+  const v=resolveVoiceName(a.voice)||rndVoice;
   if(v){
    nextVoice=v;
    notes.push('목소리: '+v);
   }
-  return {cmd,nextVoice,summary:notes.join(' · ')};
+  const captureRequest=a.capture===true?{reason:String(a.capture_reason||a.captureReason||'').trim()}:null;
+  if(captureRequest)notes.push('화면 캡처 요청');
+  return {cmd,nextVoice,summary:notes.join(' · '),captureRequest};
  }
 
- return {cmd:null,nextVoice:'',summary:''};
+ return {cmd:null,nextVoice:'',summary:'',captureRequest:null};
 }
 
 export function buildAiSystemPrompt({state,voice='Aoede',withTools=true}){
  const avatarName=lookName(state?.current||{base:'ingrid',name:'엘리'});
- const savedNames=(state?.looks||[]).map(l=>l.name).filter(Boolean).join(', ');
  const parts=[
   `너는 화면 속 3D AI 아바타 "${avatarName}"이자 사용자와 소통하는 자율 AI 파트너야.`,
   '사용자와 자연스럽고 따뜻하게 한국어로 대화해. 길게 늘어놓지 말고 실제 대화처럼 간결하고 생동감 있게 주고받아.',
-  '이 아바타의 얼굴·머리·의상·목소리·표정·동작·배경은 사용자가 수동으로 조작하는 게 아니라, 너(AI)가 스스로 결정하고 연출하는 너 자신의 몸이야.'
+  '이 아바타의 얼굴·체형·세부조형·피부·메이크업·헤어·염색·수염·의상·목소리·표정·전신 동작·배경·360도 카메라는 제한 없이 너(AI)가 스스로 결정하고 연출하는 너 자신의 몸이야.'
  ];
  if(withTools){
   parts.push(
    '도구 사용 가이드:',
-   '- 대화 중 표정, 손짓, 전신 동작(인사, 춤, 점프, 발레, 한 바퀴 돌기), 카메라 구도(closeup/portrait/bust/full), 배경(office/studio/beach/softbox/loft/forest/city)은 `avatar_perform`으로 자연스럽게 연출해.',
-   '- 사용자가 "네 얼굴 만들어 봐", "외모 바꿔 봐", "목소리 바꿔 봐", "다른 옷 입어 봐"처럼 요청하거나 네가 새 캐릭터로 변신하고 싶을 때는 `avatar_design` 도구로 기본 인물(base), 얼굴 분위기(face_vibe), 헤어(hair/hair_color), 눈(eyes), 안경(glasses), 의상·색상(top/bottom/shoes), 이름(name), 목소리(voice)를 자유롭게 직접 선택해.',
+   '- 대화 끝에 한 번만 연출하지 말고, 대화를 주고받는 도중 감정이 바뀌거나 강조할 순간마다 `avatar_perform`을 중간중간 자연스럽게 여러 번 호출해 줘. 놀람·윙크·볼 빵빵 같은 순간 표정은 몇 초 뒤 자동으로 자연스럽게 풀리니까 생동감 있게 표현해도 돼.',
+   '- `avatar_perform`으로 28종 표정, 최대 16개 연속 전신 동작(인사, 춤, 점프, 발레, 한 바퀴 돌기), 360도 카메라 회전(camera_yaw -180~180, pitch -45~60, zoom 0.3~4.0), 배경(office/studio/beach/softbox/loft/forest/city/plainColor)을 자유롭게 제어해.',
+   '- 새 캐릭터를 만들거나 외모를 바꿀 때는 고정 프리셋에 의존하지 말고 `avatar_design`에서 성별(`gender`: "female" 또는 "male")과 `random: true`로 매번 겹치지 않는 새 얼굴을 생성한 뒤, 얼굴 27종·체형 12종(`height`, `weight`, `muscle`, `figure`, `bust`, `shoulders`, `chest`, `waist`, `hips`, `neckSize`, `arms`, `legs`)·피부/메이크업(`lip_color`, `blush`, `tone`)·커스텀 염색(`hair_dye`: #HEX)·수염(`beard`)·눈썹/속눈썹/눈동자(#HEX 가능)·안경·의상을 세밀하게 조정해.',
+   '- 네가 꾸민 아바타가 실제로 어떻게 보이는지 궁금하거나 피드백을 위해 화면을 직접 보고 싶을 때는 `capture: true`와 `capture_reason`을 넣어 요청해. 사용자 허락을 받으면 현재 아바타 화면 캡처 이미지를 받아볼 수 있어.',
    `- 현재 목소리는 ${voice}야. 자연스러운 한국어 목소리 10종: 여성(F1 차분·또렷, F2 따뜻·밝음, F3 생기·경쾌, F4 부드러움, F5 성숙·지적) / 남성(M1 밝고 친근, M2 차분한 저음, M3 힘·당당, M4 안정·따뜻, M5 젊은 캐주얼). (Aoede, Kore, Leda, Zephyr, Puck, Charon, Fenrir, Orus도 호환됨)`
   );
-  if(savedNames)parts.push(`- 저장된 프리셋 얼굴: ${savedNames}`);
  }
  return parts.join('\n');
 }
@@ -382,12 +437,11 @@ export function getPublicCatalog(state,voice='Aoede'){
   currentLook:state?.current,
   currentVoice:voice,
   voices:LIVE_VOICES,
-  faceVibes:Object.keys(FACE_VIBES),
-  people,hairStyles,colors,eyes,glassesStyles,glassesColors,
+  genders:['female','male'],
+  hairStyles,colors,eyes,glassesStyles,glassesColors,
   tops,bottoms,shoes,topColors,bottomColors,shoeColors,
   faces,moves:moves.map(({id,name,group})=>({id,name,group})),
   shots:shotNames,scenes:sceneNames,
-  savedLooks:(state?.looks||[]).map(l=>l.name),
   tools:AI_TOOL_DECLARATIONS
  };
 }

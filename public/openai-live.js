@@ -34,10 +34,11 @@ function buildOpenAiTools(){
 }
 
 export class OpenAiLiveCall {
- constructor({onStatus,onCue,onVoiceChange,onTranscript,onActionLog,notify,getState}){
+ constructor({onStatus,onCue,onVoiceChange,onCaptureRequest,onTranscript,onActionLog,notify,getState}){
   this.onStatus=onStatus||(()=>{});
   this.onCue=onCue||(()=>{});
   this.onVoiceChange=onVoiceChange||(()=>{});
+  this.onCaptureRequest=onCaptureRequest||null;
   this.onTranscript=onTranscript||(()=>{});
   this.onActionLog=onActionLog||(()=>{});
   this.notify=notify||(()=>{});
@@ -235,6 +236,18 @@ export class OpenAiLiveCall {
   return ok;
  }
 
+ sendImage(dataUrl,caption='현재 3D 아바타 화면 캡처입니다.'){
+  if(!dataUrl||!this.active)return false;
+  const content=[{type:'input_image',image_url:dataUrl}];
+  if(caption)content.unshift({type:'input_text',text:caption});
+  const ok=this._sendEvent({
+   type:'conversation.item.create',
+   item:{type:'message',role:'user',content}
+  });
+  if(ok)this._sendEvent({type:'response.create'});
+  return ok;
+ }
+
  async _handleEvent(raw,sid){
   if(sid!==this.sessionId)return;
   let ev;try{ev=JSON.parse(raw)}catch{return}
@@ -250,14 +263,18 @@ export class OpenAiLiveCall {
   }else if(ev.type==='response.function_call_arguments.done'){
    let args={};
    try{args=JSON.parse(ev.arguments||'{}')}catch{}
-   const {cmd,summary}=translateToolCall(ev.name,args,this.getState());
+   const {cmd,summary,captureRequest}=translateToolCall(ev.name,args,this.getState());
    if(cmd&&Object.keys(cmd).some(k=>k!=='speak')){
     try{await this.onCue(cmd)}catch{}
+   }
+   let captureApproved=false;
+   if(captureRequest&&this.onCaptureRequest){
+    try{captureApproved=!!(await this.onCaptureRequest(captureRequest,'openaiLive'))}catch{}
    }
    if(summary)this.onActionLog(summary);
    this._sendEvent({
     type:'conversation.item.create',
-    item:{type:'function_call_output',call_id:ev.call_id,output:JSON.stringify({ok:true,applied:summary||'ok'})}
+    item:{type:'function_call_output',call_id:ev.call_id,output:JSON.stringify({ok:true,applied:summary||'ok',...(captureRequest?{capture:captureApproved?'approved_and_sent':'denied_by_user'}:{})})}
    });
    this._sendEvent({type:'response.create'});
   }

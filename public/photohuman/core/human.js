@@ -84,7 +84,7 @@ export class Human {
     const bodyRig = this._paintLegs(a.base, this.nGeo, a.skinIdx, a.skinWgt, false);
     this._static(0, this.nGeo, bodyRig.idx, bodyRig.wgt, a.ring);
     if (a.curlIdx) { const c = a.curlDelta, k = m.arrays.curlDelta.scale; this.curlScale = k; for (let i = 0; i < a.curlIdx.length; i++) { const q = o => Math.round(c[i * 3 + o] / k) + 128; this.cur[a.curlIdx[i] * 4 + 3] = q(0) + 256 * q(1) + 65536 * q(2); } }   // three bytes in the spare channel of the rest texture
-    this.J = Array.from({ length: 22 }, ident); this.Jflat = new Float32Array(22 * 16); this.Jlast = new Float32Array(22 * 16); this.head = ident(); this.prevHead = ident();
+    this.J = Array.from({ length: 22 }, ident); this.Jflat = new Float32Array(22 * 16); this.Jlast = new Float32Array(22 * 16); this.head = ident(); this.prevHead = ident(); this._L = new Float32Array(16);
     this._vao(); this.dirtyShape = true; this.first = true;
   }
   /** Derives 6 procedural lower-body joint pivots (left/right hip, knee, ankle) scaled to the current person & height. */
@@ -244,7 +244,7 @@ export class Human {
   /** What a shader needs to put a point at rest where the skeleton takes it, now or one frame ago. */
   bones(last) { return { uJ: last ? this.Jlast : this.Jflat, uLegs: [.08, 1 / (this.joints[1] - .08), Math.max(0, Math.min(1, 1 - this.legActive))] }; }
   _rig() {
-    const P = this.parents, p = this.joints; const L = new Float32Array(16); this.prevHead.set(this.head);
+    const P = this.parents, p = this.joints, L = this._L; this.prevHead.set(this.head);
     for (let j = 0; j < 22; j++) { rotAbout(this.pose.subarray(j * 3, j * 3 + 3), p.subarray(j * 3, j * 3 + 3), L); if (P[j] < 0) { this.J[j].set(L); this.J[j][12] += this.root[0]; this.J[j][13] += this.root[1]; this.J[j][14] += this.root[2]; } else mul(this.J[P[j]], L, this.J[j]); this.Jflat.set(this.J[j], j * 16); }
     this.head.set(this.J[5]);
   }

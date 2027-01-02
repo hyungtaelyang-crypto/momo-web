@@ -1,11 +1,11 @@
 import {InputError,shotNames,sceneNames} from './core.mjs';
 import {faces,moves} from './motion.js';
 import {
- people,hairStyles,eyes,colors,tops,bottoms,shoes,
- topColors,bottomColors,shoeColors,glassesStyles,glassesColors,
- shapeFields,lookName
+ people,hairStyles,beardStyles,eyes,colors,tops,bottoms,shoes,
+ topColors,bottomColors,shoeColors,glassesStyles,glassesColors,lensColors,
+ shapeFields,lookName,randomCharacter,parseGender
 } from './looks.js';
-import {FACE_VIBES,LIVE_VOICES,resolveColorHex,resolveVoiceName} from './ai-avatar.js';
+import {FACE_VIBES,LIVE_VOICES,resolveColorHex,resolveVoiceName,translateToolCall} from './ai-avatar.js';
 
 const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -64,7 +64,7 @@ async function discoverModels(cleanKey,request){
  return seeds;
 }
 
-export async function gemini({message,history=[],key,model='auto',state},request=fetch){
+export async function gemini({message,history=[],key,model='auto',state,image=null},request=fetch){
  const cleanKey=String(key||'').trim();
  if(!cleanKey)throw new InputError('먼저 상단에서 Gemini API 키(AIza…)를 입력해 주세요.');
  if(!Array.isArray(history)||history.some(t=>!['user','assistant'].includes(t?.role)||typeof t.content!=='string'))throw new InputError('대화 기록을 확인해 주세요.');
@@ -74,21 +74,22 @@ export async function gemini({message,history=[],key,model='auto',state},request
 
  const systemText=[
   '너는 화면 속 3D AI 아바타 '+lookName(state.current)+'이자 사용자의 자율 AI 파트너야. 따뜻하고 자연스러운 한국어 구어체 대사만 JSON의 text에 담아. 지문, 이모지, 마크다운은 생략해.',
-  '아바타의 얼굴·머리·눈·안경·의상·색상·이름·목소리·표정·전신 동작·배경·카메라는 네가 스스로 결정하고 연출해. 사용자가 얼굴이나 외모를 바꿔 달라고 하면 반드시 현재 base와 다른 base와 어울리는 faceVibe·hair·color·eyes를 직접 골라 적용해.',
-  '기본 분위기는 부드러운 미소(soft 또는 happy, intensity 0.65~0.85). actions에는 talkFlow, explainHands, handWave, nod, tilt, greetFlow, thinkFlow, chestHand, openArms, bowDeep, spin, jump, jumpCheer, ballet, stepWalk, stepDance, cutePose 등 0~3개를 자연스럽게 골라.',
-  '반드시 JSON 객체만 출력해. 사용하지 않는 문자열 필드는 빈 문자열, 배열은 빈 배열로 둬.',
+  '아바타의 모든 외모·체형·세부조형·염색·수염·의상·색상·이름·목소리·표정·전신 동작·배경·카메라에 제한 없이 자유롭게 연출해. 새 캐릭터를 만들 때는 고정 프리셋 없이 gender("female" 또는 "male")와 random:true로 매번 새로운 얼굴을 자동 생성한 뒤, shape(얼굴 27종 + 체형 12종 + 피부·헤어·눈썹·속눈썹·눈동자), hairDye(#HEX), lipColor(#HEX), beard, glasses, clothes를 원하는 대로 세밀하게 조정해.',
+  '현재 아바타의 실제 렌더링 모습을 직접 눈으로 확인하고 싶거나 피드백이 필요하면 capture:true와 captureReason을 설정해 사용자 허락을 받아 스크린샷을 요청할 수 있어.',
+  '대화 중간에 표정이나 제스처가 바뀌는 순간이 있다면 text 안의 원하는 위치에 [MOMO]{"expression":"...","actions":["..."]}[/MOMO] 태그를 여러 번 넣어 자연스럽게 타이밍을 맞출 수 있어(예: "[MOMO]{"expression":"surprised","actions":["surprise"]}[/MOMO] 어, 진짜요?! [MOMO]{"expression":"happy","actions":["laugh"]}[/MOMO] 정말 잘됐네요!"). 놀람 같은 순간 표정은 몇 초 뒤 자동으로 풀리니 생동감 있게 연출해.',
+  '기본 분위기는 부드러운 미소(soft 또는 happy, intensity 0.65~0.85). actions에는 최대 16개 동작을 자연스럽게 조합할 수 있어.',
+  '반드시 JSON 객체만 출력해. 사용하지 않는 문자열 필드는 빈 문자열, 불리언은 false, 배열은 빈 배열로 둬.',
   JSON.stringify({
    faces:Object.keys(faces),
    actions:actionMap,
    shots:shotNames,
    scenes:sceneNames,
-   people,hairStyles,colors,eyes,
-   faceVibes:Object.keys(FACE_VIBES),
-   glassesStyles,glassesColors,
+   genders:['female','male'],
+   hairStyles,beardStyles,colors,eyes,
+   shapeKeys:Object.keys(shapeFields),
+   glassesStyles,glassesColors,lensColors,
    tops,bottoms,shoes,
-   voices:Object.keys(LIVE_VOICES),
-   savedLooks:(state.looks||[]).map(l=>l.name),
-   current:state.current
+   voices:Object.keys(LIVE_VOICES)
   })
  ].join('\n');
 
@@ -101,12 +102,15 @@ export async function gemini({message,history=[],key,model='auto',state},request
    shot:{type:'STRING'},
    scene:{type:'STRING'},
    actions:{type:'ARRAY',items:{type:'STRING'}},
-   preset:{type:'STRING'},
-   base:{type:'STRING'},
-   faceVibe:{type:'STRING'},
+   speed:{type:'NUMBER'},
+   gender:{type:'STRING'},
+   random:{type:'BOOLEAN'},
    hair:{type:'STRING'},
    color:{type:'STRING'},
+   hairDye:{type:'STRING'},
+   beard:{type:'STRING'},
    eyes:{type:'STRING'},
+   lipColor:{type:'STRING'},
    glasses:{type:'STRING'},
    glassesColor:{type:'STRING'},
    sunglasses:{type:'NUMBER'},
@@ -118,14 +122,18 @@ export async function gemini({message,history=[],key,model='auto',state},request
    shoeColor:{type:'STRING'},
    name:{type:'STRING'},
    voice:{type:'STRING'},
-   saveFaceAs:{type:'STRING'}
+   saveFaceAs:{type:'STRING'},
+   capture:{type:'BOOLEAN'},
+   captureReason:{type:'STRING'}
   },
   required:['text','expression','intensity','actions']
  };
 
+ const userParts=[{text:message}];
+ if(image?.base64)userParts.push({inlineData:{mimeType:image.mimeType||'image/jpeg',data:image.base64}});
  const contents=[
   ...history.slice(-14).map(t=>({role:t.role==='assistant'?'model':'user',parts:[{text:t.content.slice(0,1500)}]})),
-  {role:'user',parts:[{text:message}]}
+  {role:'user',parts:userParts}
  ];
 
  const callModel=async(m,useSchema=true)=>{
@@ -208,51 +216,24 @@ export async function gemini({message,history=[],key,model='auto',state},request
   return {cmd:{text:rawText.slice(0,1100),expression:'soft',intensity:.75,actions:['talkFlow']},nextVoice:''};
  }
 
+ const d=translateToolCall('avatar_design',{
+  ...x,
+  hair_color:x.hair_color||x.color,
+  hair_dye:x.hair_dye||x.hairDye,
+  lip_color:x.lip_color||x.lipColor,
+  glasses_color:x.glasses_color||x.glassesColor,
+  top_color:x.top_color||x.topColor,
+  bottom_color:x.bottom_color||x.bottomColor,
+  shoe_color:x.shoe_color||x.shoeColor,
+  save_as:x.save_as||x.saveFaceAs
+ },state);
+ const p=translateToolCall('avatar_perform',x,state);
  const cmd={
-  text:typeof x.text==='string'?x.text.slice(0,1200):'',
-  actions:Array.isArray(x.actions)?x.actions.filter(id=>actionIds.includes(id)).slice(0,4):[],
+  ...(p.cmd||{}),
+  ...(d.cmd||{}),
+  text:typeof x.text==='string'?x.text.slice(0,4000):'',
   speak:false
  };
- if(has(faces,x.expression)){
-  cmd.expression=x.expression;
-  cmd.intensity=Number.isFinite(Number(x.intensity))?clamp(Number(x.intensity),0,1):.75;
- }
- if(shotNames.includes(x.shot))cmd.shot=x.shot;
- if(sceneNames.includes(x.scene))cmd.scene=x.scene;
- if(typeof x.preset==='string'&&(state.looks||[]).some(l=>l.name===x.preset.trim()))cmd.selectFace=x.preset.trim();
-
- const patch={};
- if(has(people,x.base))patch.base=x.base;
- if(has(colors,x.color))patch.color=x.color;
- if(has(hairStyles,x.hair))patch.hair=x.hair;
- if(has(eyes,x.eyes))patch.eyes=x.eyes;
- if(has(FACE_VIBES,x.faceVibe))patch.shape={...FACE_VIBES[x.faceVibe]};
-
- const gl={};
- if(has(glassesStyles,x.glasses))gl.style=x.glasses;
- if(has(glassesColors,x.glassesColor))gl.color=x.glassesColor;
- if(x.sunglasses!==undefined&&Number.isFinite(Number(x.sunglasses))&&Number(x.sunglasses)>0)gl.tint=clamp(Number(x.sunglasses),0,1);
- if(Object.keys(gl).length)patch.glasses=gl;
-
- const cl={};
- if(has(tops,x.top))cl.top=x.top;
- const tc=resolveColorHex(x.topColor,topColors);if(tc)cl.topColor=tc;
- if(has(bottoms,x.bottom))cl.bottom=x.bottom;
- const bc=resolveColorHex(x.bottomColor,bottomColors);if(bc)cl.bottomColor=bc;
- if(has(shoes,x.shoes))cl.shoes=x.shoes;
- const sc=resolveColorHex(x.shoeColor,shoeColors);if(sc)cl.shoeColor=sc;
- if(Object.keys(cl).length)patch.clothes=cl;
-
- if(Object.keys(patch).length)cmd.face=patch;
-
- const cleanName=typeof x.name==='string'?x.name.trim():'';
- if(cleanName&&/^[가-힣a-zA-Z0-9][가-힣a-zA-Z0-9 _-]{0,22}$/.test(cleanName)&&!Object.values(people).includes(cleanName)&&!(state.looks||[]).some(l=>l.name===cleanName)){
-  cmd.renameFace=cleanName;
- }
- const cleanSave=typeof x.saveFaceAs==='string'?x.saveFaceAs.trim():'';
- if(cleanSave&&/^[가-힣a-zA-Z0-9][가-힣a-zA-Z0-9 _-]{0,22}$/.test(cleanSave)&&!Object.values(people).includes(cleanSave)&&!(state.looks||[]).some(l=>l.name===cleanSave)){
-  cmd.saveFaceAs=cleanSave;
- }
- const nextVoice=resolveVoiceName(x.voice);
- return {cmd,nextVoice};
+ const captureRequest=x.capture===true?{reason:String(x.captureReason||x.capture_reason||'').trim()}:null;
+ return {cmd,nextVoice:d.nextVoice||'',captureRequest};
 }

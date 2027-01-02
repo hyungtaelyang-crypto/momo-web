@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliCompressSync, createBrotliCompress, createGzip, gzipSync, constants as zlibConstants } from 'node:zlib';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const pub = resolve(root, 'public');
@@ -29,6 +30,33 @@ const mime = {
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon'
 };
+
+const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.bin', '.wasm', '.txt', '.md']);
+const COMP_CACHE_MAX_FILE = 256 * 1024;
+const COMP_CACHE_MAX_ENTRIES = 80;
+const compCache = new Map();
+
+function pickEncoding(req) {
+  const ae = String(req.headers['accept-encoding'] || '').toLowerCase();
+  if (ae.includes('br')) return 'br';
+  if (ae.includes('gzip')) return 'gzip';
+  return '';
+}
+
+function getCachedCompressed(target, mtimeMs, size, enc) {
+  const key = `${enc}:${target}:${size}:${Math.floor(mtimeMs)}`;
+  const hit = compCache.get(key);
+  if (hit) return hit;
+  const raw = readFileSync(target);
+  const buf = enc === 'br'
+    ? brotliCompressSync(raw, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 } })
+    : gzipSync(raw, { level: 6 });
+  if (compCache.size >= COMP_CACHE_MAX_ENTRIES) {
+    compCache.delete(compCache.keys().next().value);
+  }
+  compCache.set(key, buf);
+  return buf;
+}
 
 // === Cloud Neural Korean TTS (10 distinct presets: F1-F5, M1-M5) ===
 const NEURAL_VOICES = ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5'];
@@ -134,7 +162,7 @@ async function handleApiProxy(req, res) {
   let total = 0;
   for await (const ch of req) {
     total += ch.length;
-    if (total > 512 * 1024) {
+    if (total > 1536 * 1024) {
       res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' });
       return res.end('{"error":{"message":"요청 크기가 너무 큽니다."}}');
     }
@@ -200,9 +228,12 @@ function getRoom(raw) {
 }
 const activeListenerCount = (room) => Math.max(room.outboxWaiters.size, Date.now() - room.lastWaiterTs < 5000 ? 1 : 0);
 
-function pushOutbox(room, text) {
-  const item = { id: ++room.outboxSeq, text: String(text || '').trim(), ts: Date.now() };
-  if (!item.text) return null;
+function pushOutbox(room, text, extra = {}) {
+  const cleanText = String(text || '').trim();
+  const cleanImage = typeof extra?.image === 'string' && extra.image.startsWith('data:image/') && extra.image.length <= 1200000 ? extra.image : '';
+  const imageName = typeof extra?.imageName === 'string' ? extra.imageName.replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 60) || 'momo-avatar.jpg' : 'momo-avatar.jpg';
+  if (!cleanText && !cleanImage) return null;
+  const item = { id: ++room.outboxSeq, text: cleanText, ...(cleanImage ? { image: cleanImage, imageName } : {}), ts: Date.now() };
   room.outboxQueue.push(item);
   if (room.outboxQueue.length > 30) room.outboxQueue.shift();
   for (const w of room.outboxWaiters) {
@@ -234,7 +265,7 @@ async function handleBridgeSend(req, res) {
   let total = 0;
   for await (const ch of req) {
     total += ch.length;
-    if (total > 64 * 1024) {
+    if (total > 1536 * 1024) {
       res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' });
       return res.end('{"ok":false,"error":"Too large"}');
     }
@@ -248,10 +279,10 @@ async function handleBridgeSend(req, res) {
   }
   const room = getRoom(payload?.room || u.searchParams.get('room'));
   const listeners = activeListenerCount(room);
-  const item = pushOutbox(room, payload?.text);
+  const item = pushOutbox(room, payload?.text, { image: payload?.image, imageName: payload?.imageName });
   if (!item) {
     res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
-    return res.end('{"ok":false,"error":"Empty text"}');
+    return res.end('{"ok":false,"error":"Empty payload"}');
   }
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   return res.end(JSON.stringify({ ok: true, id: item.id, room: room.id, listeners }));
@@ -474,12 +505,50 @@ function handleRequest(req, res) {
 
   const ext = extname(target).toLowerCase();
   const type = mime[ext] || 'application/octet-stream';
-  const cache = (pathname.startsWith('/assets/') || pathname.startsWith('/vendor/')) ? 'public, max-age=604800, immutable' : 'no-cache';
-  res.writeHead(200, {
+  const isImmutable = pathname.startsWith('/assets/') || pathname.startsWith('/vendor/');
+  const isStaticMedia = ext === '.png' || ext === '.jpg' || ext === '.jpeg' || ext === '.webp' || ext === '.svg' || ext === '.ico';
+  const cache = isImmutable
+    ? 'public, max-age=604800, immutable'
+    : isStaticMedia
+      ? 'public, max-age=86400'
+      : 'no-cache';
+  const etag = `W/"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+  const enc = (st.size >= 1024 && COMPRESSIBLE_EXTS.has(ext)) ? pickEncoding(req) : '';
+
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { 'ETag': etag, 'Cache-Control': cache, 'Vary': 'Accept-Encoding' });
+    return res.end();
+  }
+
+  const headers = {
     'Content-Type': type,
-    'Content-Length': st.size,
-    'Cache-Control': cache
-  });
+    'Cache-Control': cache,
+    'ETag': etag,
+    'Vary': 'Accept-Encoding'
+  };
+
+  if (enc) {
+    headers['Content-Encoding'] = enc;
+    if (st.size <= COMP_CACHE_MAX_FILE) {
+      const buf = getCachedCompressed(target, st.mtimeMs, st.size, enc);
+      headers['Content-Length'] = buf.length;
+      res.writeHead(200, headers);
+      return res.end(req.method === 'HEAD' ? '' : buf);
+    }
+    res.writeHead(200, headers);
+    if (req.method === 'HEAD') return res.end();
+    const stream = createReadStream(target);
+    const comp = enc === 'br'
+      ? createBrotliCompress({ params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } })
+      : createGzip({ level: 4 });
+    stream.once('error', () => res.destroy());
+    comp.once('error', () => res.destroy());
+    res.once('close', () => { stream.destroy(); comp.destroy(); });
+    return stream.pipe(comp).pipe(res);
+  }
+
+  headers['Content-Length'] = st.size;
+  res.writeHead(200, headers);
 
   if (req.method === 'HEAD') return res.end();
   const stream = createReadStream(target);

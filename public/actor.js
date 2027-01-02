@@ -16,8 +16,45 @@ export const shots={
 const RAD=Math.PI/180;
 const tick=()=>new Promise(requestAnimationFrame);
 const sin=Math.sin;
-const HAIR_SHAPE_KEYS=new Set(['hairShine','hairSoftness','hairVolume','hairCurl','hairLength','hairWind']);
-const HAIR_GROOM_KEYS=['hairVolume','hairCurl','hairLength'];
+const SPECIAL_SHAPE_KEYS=new Set([
+ 'hairShine','hairSoftness','hairVolume','hairCurl','hairLength','hairWind','hairGrey','hairRoots','hairDyeAmount','hairPart','hairDensity',
+ 'beardLength','beardDensity','browDensity','browThickness','browArch','browShade','lashLength','lashDensity','lashCurl',
+ 'irisSize','pupil','eyeRing','eyeWetness','eyeCatchlight','eyeRedness','teeth'
+]);
+const HAIR_GROOM_KEYS=['hairVolume','hairCurl','hairLength','hairPart','hairDensity','beardLength','beardDensity','browDensity','browThickness','browArch','lashLength','lashDensity','lashCurl'];
+export const QUALITY_TIERS=[
+ {id:0,label:'초고속',scale:.62,densityCap:1.0,maxPx:640,hairSamples:1,strands:.52,shadowSize:256,maxShadowLights:1,shadowSkip:4,aoOn:false,aoScale:0,sssSamples:0,dofOn:false,bloomLevels:0,shaderQuality:.14,hairSimSteps:0,fuzzOn:false},
+ {id:1,label:'매우 빠르게',scale:.72,densityCap:1.0,maxPx:740,hairSamples:1,strands:.68,shadowSize:256,maxShadowLights:1,shadowSkip:3,aoOn:false,aoScale:0,sssSamples:0,dofOn:false,bloomLevels:0,shaderQuality:.26,hairSimSteps:1,fuzzOn:false},
+ {id:2,label:'빠르게',scale:.80,densityCap:1.15,maxPx:880,hairSamples:1,strands:.86,shadowSize:384,maxShadowLights:1,shadowSkip:2,aoOn:false,aoScale:0,sssSamples:0,dofOn:false,bloomLevels:0,shaderQuality:.42,hairSimSteps:2,fuzzOn:false},
+ {id:3,label:'균형',scale:.86,densityCap:1.35,maxPx:1040,hairSamples:2,strands:1.08,shadowSize:512,maxShadowLights:2,shadowSkip:1,aoOn:true,aoScale:.5,sssSamples:8,dofOn:false,bloomLevels:3,shaderQuality:.62,hairSimSteps:4,fuzzOn:false},
+ {id:4,label:'고화질',scale:.94,densityCap:1.5,maxPx:1200,hairSamples:4,strands:1.38,shadowSize:768,maxShadowLights:3,shadowSkip:1,aoOn:true,aoScale:.5,sssSamples:14,dofOn:false,bloomLevels:4,shaderQuality:.82,hairSimSteps:6,fuzzOn:true},
+ {id:5,label:'최고 화질',scale:1.0,densityCap:1.65,maxPx:1320,hairSamples:4,strands:1.65,shadowSize:1024,maxShadowLights:4,shadowSkip:1,aoOn:true,aoScale:.75,sssSamples:22,dofOn:true,bloomLevels:5,shaderQuality:1.0,hairSimSteps:9,fuzzOn:true}
+];
+function isMobileDevice(){
+ if(typeof navigator==='undefined')return false;
+ if(navigator.userAgentData?.mobile)return true;
+ const ua=navigator.userAgent||'';
+ if(/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua))return true;
+ if(typeof window!=='undefined'&&window.matchMedia?.('(pointer: coarse)')?.matches&&Math.min(screen.width||9999,screen.height||9999)<=920)return true;
+ return false;
+}
+function detectInitialTier(gl,mobile){
+ let renderer='';
+ try{
+  const ext=gl?.getExtension('WEBGL_debug_renderer_info');
+  renderer=String(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl?.getParameter(gl.RENDERER)||'');
+ }catch{}
+ if(/SwiftShader|llvmpipe|Software|Basic Render|Mesa OffScreen/i.test(renderer))return 0;
+ const cores=navigator.hardwareConcurrency||4;
+ const mem=navigator.deviceMemory||4;
+ if(mobile){
+  if(mem<=3||cores<=4)return 1;
+  return 2;
+ }
+ if(/RTX|GTX|Radeon RX|Apple M[1-9]|Quadro|Arc A/i.test(renderer))return 5;
+ if(/Intel|UHD|HD Graphics|Vega|Iris/i.test(renderer))return 4;
+ return cores>=6&&mem>=8?5:4;
+}
 const IDLE_MOODS=[
  {tilt:0,au:{lip_corner_puller_l:.24,lip_corner_puller_r:.24,cheek_raiser_l:.12,cheek_raiser_r:.12,dimpler_l:.08,dimpler_r:.08}},
  {tilt:1.8,au:{lip_corner_puller_l:.32,lip_corner_puller_r:.32,cheek_raiser_l:.18,cheek_raiser_r:.18,dimpler_l:.1,dimpler_r:.1}},
@@ -50,7 +87,9 @@ export class Actor {
    this.dynCam={yaw:0,pitch:0,dist:0,drop:0,focus:0,quiet:0};
    this.scene='office';this.shot='bust';this.zoom=shots.bust.zoom;this.camState=null;
    this.orbitYaw=0;this.orbitPitch=0;this.orbitScale=1;this.orbitX=0;this.orbitY=0;this.followCam=true;this.autoCam=true;
-   this.quality='auto';this.scale=1;this.frameTimes=[];
+   this.quality='auto';this.isMobile=isMobileDevice();this.tier=this.isMobile?2:5;this.extraScale=1;this.scale=QUALITY_TIERS[this.tier].scale;
+   this.frameTimes=[];this.windowElapsed=0;this.warmupFrames=8;this.fps=60;this.fastStreak=0;this.upgradeCooldownUntil=0;this.oscillations=0;this.autoNotified=false;
+   this.onQualityChange=null;
  }
  setShot(id){
    if(shots[id]){this.shot=id;this.zoom=shots[id].zoom;this.orbitScale=1;this.orbitX=0;this.orbitY=0;}
@@ -65,32 +104,33 @@ export class Actor {
    this.camTrack=t||{active:false,mode:'gaze',x:0,y:0,found:false,mirror:null};
  }
  orbit(dx,dy){
-   this.orbitYaw=clamp(this.orbitYaw-dx*.32,-85,85);
-   this.orbitPitch=clamp(this.orbitPitch+dy*.22,-22,36);
+   this.orbitYaw=clamp(this.orbitYaw-dx*.32,-180,180);
+   this.orbitPitch=clamp(this.orbitPitch+dy*.22,-45,60);
  }
  pan(dx,dy){
    const k=(this.camState?.dist||1.8)*.0012;
-   this.orbitX=clamp(this.orbitX-dx*k,-.65,.65);
-   this.orbitY=clamp(this.orbitY+dy*k,-.95,.65);
+   this.orbitX=clamp(this.orbitX-dx*k,-.85,.85);
+   this.orbitY=clamp(this.orbitY+dy*k,-1.1,.85);
  }
  panY(dy){
    this.pan(0,dy);
  }
  wheelZoom(delta){
-   this.orbitScale=clamp(this.orbitScale*(1+delta*.0012),.45,2.6);
+   this.orbitScale=clamp(this.orbitScale*(1+delta*.0012),.3,4.0);
  }
  async init(look,scene,progress){
-   const e=this.engine=new Engine(this.canvas,{base:'/assets/'});
+   const e=this.engine=new Engine(this.canvas,{base:'/assets/',envSize:this.isMobile?128:256});
+   this.tier=detectInitialTier(e.gl,this.isMobile);
+   this.extraScale=1;
    e.params.env=scene==='studio'||scene==='plainColor'?'office':scene;
    e.set({
      exposure:1.1,aperture:13,grain:.012,envYaw:18,bloom:.042,vignette:.08,sharpen:.36,
-     strands:1.65,hairSamples:4,
      rim:{on:true,yaw:196,pitch:28,power:.82,size:15,warm:.14},
      clothes:{moving:false}
    });
    this.resize();
-   const bg=imageTexture(e.gl,'/room.png',{srgb:true}).then(tex=>{this.roomTex=tex;if(this.scene!=='beach')e.studio=tex}).catch(()=>null);
-   const bgBeach=imageTexture(e.gl,'/beach.png',{srgb:true}).then(tex=>{this.beachTex=tex;if(this.scene==='beach'){e.studio=tex;e.reset=true;}}).catch(()=>null);
+   const bg=scene==='studio'?imageTexture(e.gl,'/room.png',{srgb:true}).then(tex=>{this.roomTex=tex;if(this.scene==='studio')e.studio=tex}).catch(()=>null):Promise.resolve(null);
+   const bgBeach=scene==='beach'?imageTexture(e.gl,'/beach.png',{srgb:true}).then(tex=>{this.beachTex=tex;if(this.scene==='beach'){e.studio=tex;e.reset=true;}}).catch(()=>null):Promise.resolve(null);
    const initialIdentity=look.photo||look.base;
    await assemble(e,{only:['people','skin','eyes','hair','clothes','glasses'],person:initialIdentity,onStage:progress});
    if(Object.keys(e.failed).length || !e.people.current) throw Error('3D 모델 파일을 확인해 주세요.');
@@ -100,8 +140,10 @@ export class Actor {
    await Promise.all([bg,bgBeach]);
    await this.background(scene);
    await this.setLook(look);
+   this.applyQuality(false);
    progress('render');
-   for(let i=0;i<4;i++){this.draw(1/60,{},null);await tick()}
+   const warmCount=this.isMobile?2:4;
+   for(let i=0;i<warmCount;i++){this.draw(1/60,{},null);await tick()}
    this.live=true;
  }
  async background(id){
@@ -111,23 +153,95 @@ export class Actor {
    if(this.scene!==id)return;
    if(id==='beach'){
      if(!this.beachTex)this.beachTex=await imageTexture(e.gl,'/beach.png',{srgb:true}).catch(()=>null);
+     if(this.scene!==id)return;
      if(this.beachTex)e.studio=this.beachTex;
      e.set({env,envYaw:35,exposure:1.18,backdrop:'studio',backdropColor:[.32,.66,.88],rim:{on:true,yaw:155,pitch:38,power:1.05,size:18,warm:.32}});
-   }else{
+   }else if(id==='studio'){
+     if(!this.roomTex)this.roomTex=await imageTexture(e.gl,'/room.png',{srgb:true}).catch(()=>null);
+     if(this.scene!==id)return;
      if(this.roomTex)e.studio=this.roomTex;
-     e.set({env,envYaw:env==='office'?18:0,exposure:env==='office'?1.1:1.05,backdrop:id==='studio'?'studio':id==='plainColor'?'solid':'room',backdropColor:[.22,.24,.33],rim:{on:true,yaw:196,pitch:28,power:.82,size:15,warm:.14}});
+     e.set({env,envYaw:18,exposure:1.1,backdrop:'studio',backdropColor:[.22,.24,.33],rim:{on:true,yaw:196,pitch:28,power:.82,size:15,warm:.14}});
+   }else{
+     e.set({env,envYaw:env==='office'?18:0,exposure:env==='office'?1.1:1.05,backdrop:id==='plainColor'?'solid':'room',backdropColor:[.22,.24,.33],rim:{on:true,yaw:196,pitch:28,power:.82,size:15,warm:.14}});
    }
    e.reset=true;
  }
- resize() {
+ activeTier(){
+   if(this.quality==='high')return QUALITY_TIERS[5];
+   if(this.quality==='medium')return QUALITY_TIERS[3];
+   if(this.quality==='low')return QUALITY_TIERS[2];
+   if(this.quality==='ultraLow')return QUALITY_TIERS[0];
+   return QUALITY_TIERS[clamp(this.tier,0,QUALITY_TIERS.length-1)];
+ }
+ setQuality(mode){
+   this.quality=mode||'auto';
+   this.frameTimes=[];this.windowElapsed=0;this.fastStreak=0;this.oscillations=0;this.extraScale=1;
+   if(this.quality==='auto'&&this.engine){
+     this.tier=detectInitialTier(this.engine.gl,this.isMobile);
+     this.warmupFrames=6;
+   }
+   this.resize();
+ }
+ getPerfInfo(){
+   const t=this.activeTier(),c=this.canvas;
+   const effScale=clamp(t.scale*(this.quality==='auto'?this.extraScale:1),.34,1);
+   const rw=Math.round((c?.width||0)*effScale),rh=Math.round((c?.height||0)*effScale);
+   return {quality:this.quality,tier:t.id,label:t.label,fps:Math.round(this.fps),width:rw,height:rh,scale:effScale,isMobile:this.isMobile};
+ }
+ captureSnapshot(maxSide=720,quality=.86){
+   if(!this.engine||!this.h)return null;
+   try{
+     const shot=this.engine.grab();
+     const src=document.createElement('canvas');
+     src.width=shot.width;src.height=shot.height;
+     src.getContext('2d').putImageData(new ImageData(shot.data,shot.width,shot.height),0,0);
+     const scale=Math.min(1,maxSide/Math.max(shot.width,shot.height,1));
+     const outW=Math.max(16,Math.round(shot.width*scale)),outH=Math.max(16,Math.round(shot.height*scale));
+     const out=document.createElement('canvas');
+     out.width=outW;out.height=outH;
+     const ctx=out.getContext('2d');
+     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+     ctx.drawImage(src,0,0,outW,outH);
+     const dataUrl=out.toDataURL('image/jpeg',quality);
+     const base64=dataUrl.split(',')[1]||'';
+     src.width=0;out.width=0;
+     return {dataUrl,base64,mimeType:'image/jpeg',width:outW,height:outH};
+   }catch(err){
+     console.warn('captureSnapshot failed',err);
+     return null;
+   }
+ }
+ applyQuality(forceReset=false){
+   if(!this.engine)return;
    const c=this.canvas,w=Math.max(16,c.clientWidth),h=Math.max(16,c.clientHeight);
-   const density=Math.min(devicePixelRatio||1,1.65,1320/Math.max(w,h));
-   c.width=Math.round(w*density);c.height=Math.round(h*density);
+   const t=this.activeTier();
+   const density=Math.min(devicePixelRatio||1,t.densityCap,t.maxPx/Math.max(w,h));
+   const cw=Math.max(16,Math.round(w*density)),ch=Math.max(16,Math.round(h*density));
+   const sizeChanged=c.width!==cw||c.height!==ch;
+   if(sizeChanged){c.width=cw;c.height=ch;}
+   const effScale=clamp(t.scale*(this.quality==='auto'?this.extraScale:1),.34,1);
+   this.scale=effScale;
    const p=this.engine.params;
-   p.scale=this.quality==='high'?1:this.quality==='low'?.65:this.scale;
-   p.hairSamples=this.quality==='low'||p.scale<.72?2:4;
-   p.strands=this.quality==='high'?2:this.quality==='low'?1.15:(p.scale>=.82?1.65:1.25);
-   this.engine.reset=true;
+   const prevKey=[p.scale,p.hairSamples,p.shadowSize,p.aoOn,p.aoScale,p.sssSamples,p.dofOn,p.bloomLevels].join();
+   p.scale=effScale;
+   p.hairSamples=t.hairSamples;
+   p.strands=t.strands;
+   p.shadowSize=t.shadowSize;
+   p.maxShadowLights=t.maxShadowLights;
+   p.shadowSkip=t.shadowSkip;
+   p.aoOn=t.aoOn;
+   p.aoScale=t.aoScale;
+   p.sssSamples=t.sssSamples;
+   p.dofOn=t.dofOn;
+   p.bloomLevels=t.bloomLevels;
+   p.shaderQuality=t.shaderQuality;
+   p.hairSimSteps=t.hairSimSteps;
+   p.fuzzOn=t.fuzzOn;
+   const nextKey=[p.scale,p.hairSamples,p.shadowSize,p.aoOn,p.aoScale,p.sssSamples,p.dofOn,p.bloomLevels].join();
+   if(forceReset||sizeChanged||prevKey!==nextKey)this.engine.reset=true;
+ }
+ resize() {
+   this.applyQuality(false);
  }
  async setLook(look) {
    this.pending=structuredClone(look);
@@ -150,17 +264,12 @@ export class Actor {
          } finally { this.busy=false; }
        }
        const original=this.orig,params=e.params,sh=next.shape||{},cl={...(next.clothes||{})};
-       const isLocalPhoto=!!e.people.current?.local;
-       const DRESS_TOPS=new Set(['minidress','velvetdress','knitdress','mididress','gown','velvetgown','swimsuit']);
-       if(isLocalPhoto){
-         if(!cl.top||DRESS_TOPS.has(cl.top))cl.top='silkblouse';
-         if(!cl.bottom||cl.bottom==='none')cl.bottom='jeans';
-       }
        const hair=next.hair||original.hair.style;
+       const beard=next.beard??original.beard?.style??'none';
        const prevCl=this.look?.clothes||{};
        const clothesChanged=!!this.look&&['top','bottom','shoes'].some(k=>(prevCl[k]||'')!==(cl[k]||''));
-       const groomChanged=!this.look||(this.look.photo||this.look.base)!==identity||this.look.hair!==next.hair||clothesChanged||
-         HAIR_GROOM_KEYS.some(k=>(this.look.shape?.[k]??shapeFields[k].initial)!==(sh[k]??shapeFields[k].initial));
+       const groomChanged=!this.look||(this.look.photo||this.look.base)!==identity||this.look.hair!==next.hair||this.look.beard!==next.beard||clothesChanged||
+         HAIR_GROOM_KEYS.some(k=>(this.look.shape?.[k]??shapeFields[k]?.initial)!==(sh[k]??shapeFields[k]?.initial));
        const mix=colorMix[next.color]||original.hair;
        const hairSoft=sh.hairSoftness??shapeFields.hairSoftness.initial;
        const hairPatch={
@@ -171,22 +280,70 @@ export class Actor {
          volume:sh.hairVolume??original.hair.volume??shapeFields.hairVolume.initial,
          curl:sh.hairCurl??original.hair.curl??shapeFields.hairCurl.initial,
          length:sh.hairLength??original.hair.length??shapeFields.hairLength.initial,
-         density:1.15,
+         part:sh.hairPart??original.hair.part??0,
+         density:sh.hairDensity??1.15,
+         grey:sh.hairGrey??mix.grey??original.hair.grey??0,
+         roots:sh.hairRoots??original.hair.roots??.25,
          wind:(cl.top==='swimsuit'||cl.top==='swimtop')?Math.max(.24,sh.hairWind??0):(sh.hairWind??shapeFields.hairWind.initial),
          variation:Math.max(original.hair.variation||.4,.46)
        };
+       if(next.hairDye&&/^#[0-9a-fA-F]{6}$/.test(next.hairDye)){
+         hairPatch.dye=next.hairDye;
+         hairPatch.dyeAmount=sh.hairDyeAmount??.72;
+       }else if(sh.hairDyeAmount!==undefined){
+         hairPatch.dyeAmount=sh.hairDyeAmount;
+       }
        Object.assign(params.hair,original.hair,mix,hairPatch);
-       Object.assign(params.eyes,{color:next.eyes||original.eyes.color,wetness:.9,catchlight:.82});
+       if(params.beard){
+         Object.assign(params.beard,original.beard,{
+           style:beard,
+           length:sh.beardLength??original.beard?.length??1,
+           density:sh.beardDensity??original.beard?.density??1
+         });
+       }
+       if(params.brows){
+         Object.assign(params.brows,original.brows,{
+           density:sh.browDensity??original.brows?.density??1,
+           thickness:sh.browThickness??original.brows?.thickness??.75,
+           arch:sh.browArch??original.brows?.arch??0,
+           shade:sh.browShade??original.brows?.shade??0
+         });
+       }
+       if(params.lashes){
+         Object.assign(params.lashes,original.lashes,{
+           length:sh.lashLength??original.lashes?.length??1,
+           density:sh.lashDensity??original.lashes?.density??1,
+           curl:sh.lashCurl??original.lashes?.curl??.5
+         });
+       }
+       Object.assign(params.eyes,{
+         color:next.eyes||original.eyes.color,
+         irisSize:sh.irisSize??original.eyes.irisSize??1,
+         pupil:sh.pupil??original.eyes.pupil??.38,
+         ring:sh.eyeRing??original.eyes.ring??.45,
+         wetness:sh.eyeWetness??.9,
+         catchlight:sh.eyeCatchlight??.82,
+         redness:sh.eyeRedness??original.eyes.redness??.22,
+         teeth:sh.teeth??original.eyes.teeth??.55
+       });
        Object.assign(params.clothes,original.clothes,cl,{moving:false});
        Object.assign(params.glasses,clearFrame,next.glasses);
        if((cl.top==='swimsuit'||cl.top==='swimtop')&&this.scene!=='beach')this.background('beach').catch(()=>{});
        for (const [key,meta] of Object.entries(shapeFields)){
-         if(HAIR_SHAPE_KEYS.has(key))continue;
+         if(SPECIAL_SHAPE_KEYS.has(key))continue;
          const value=sh[key];
          if(Object.hasOwn(h.sliders.face,key)){
            const n=value??e.people.current?.params?.face?.[key]??0;
            if(n!==h.sliders.face[key])h.setFace(key,n);
+         }else if(Object.hasOwn(h.sliders.body,key)){
+           const n=value??e.people.current?.params?.body?.[key]??0;
+           if(n!==h.sliders.body[key])h.setBody(key,n);
          }else params.skin[key]=value??original.skin[key]??meta.initial;
+       }
+       if(next.lipColor&&/^#[0-9a-fA-F]{6}$/.test(next.lipColor)){
+         params.skin.lipColor=next.lipColor;
+       }else{
+         params.skin.lipColor=original.skin.lipColor||'#ad4b4e';
        }
        const isFemale=(h.sliders.body.figure??0)<-.25;
        const wantBustH=isFemale?.82:0,wantBustP=isFemale?-.12:0;
@@ -198,6 +355,7 @@ export class Actor {
          this.busy=true;
          try{await e.settled(12000)}finally{this.busy=false}
        } else { if(h.dirtyShape)h.shape();e.reset=true; }
+       this.applyQuality(false);
      }
    })();
    try{await this.updating}finally{this.updating=null;}
@@ -233,11 +391,11 @@ export class Actor {
      this.dynCam.drop+=(wantDynDrop-this.dynCam.drop)*dk;
      dYaw=this.dynCam.yaw;dPitch=this.dynCam.pitch;dDist=this.dynCam.dist;dDrop=this.dynCam.drop;
    }
-   const wantDist=clamp((spec.dist+dDist)*this.orbitScale,.68,5.4);
-   const wantX=clamp(this.orbitX,-.65,.65);
-   const wantY=clamp(eyeY-(spec.drop+dDrop)+this.orbitY,.35,eyeY+.28);
-   const wantPitch=clamp(spec.pitch+this.orbitPitch+dPitch,-20,40);
-   const wantYaw=clamp(this.orbitYaw+dYaw,-85,85);
+   const wantDist=clamp((spec.dist+dDist)*this.orbitScale,.45,7.2);
+   const wantX=clamp(this.orbitX,-.85,.85);
+   const wantY=clamp(eyeY-(spec.drop+dDrop)+this.orbitY,.25,eyeY+.38);
+   const wantPitch=clamp(spec.pitch+this.orbitPitch+dPitch,-45,60);
+   const wantYaw=clamp(this.orbitYaw+dYaw,-180,180);
    if(!this.camState){this.camState={dist:wantDist,x:wantX,y:wantY,pitch:wantPitch,yaw:wantYaw}}
    else{
      const k=1-Math.exp(-dt*9.5);
@@ -665,14 +823,58 @@ export class Actor {
    this.camera(step);
    this.update(step,values,speech,acting);
    this.engine.render(Math.min(dt,.08));
-   if(this.quality==='auto' && dt>0 && dt<.4){
-     this.frameTimes.push(dt);
-     if(this.frameTimes.length>=90){
-       const sorted=this.frameTimes.sort((a,b)=>a-b);this.frameTimes=[];
-       const prev=this.scale;
-       if(sorted[47]>.049)this.scale=Math.max(.58,prev-.14);
-       else if(sorted[60]<.024)this.scale=Math.min(1,prev+.07);
-       if(this.scale!==prev)this.resize();
+   if(dt>0&&dt<1.2){
+     const sampleDt=Math.min(dt,.5);
+     const instFps=1/Math.max(sampleDt,.008);
+     this.fps=this.fps*.9+instFps*.1;
+     if(this.quality==='auto'){
+       if(this.warmupFrames>0){this.warmupFrames--;return;}
+       this.frameTimes.push(sampleDt);
+       this.windowElapsed+=sampleDt;
+       const count=this.frameTimes.length;
+       if(count>=20||(this.windowElapsed>=1.05&&count>=6)){
+         const sorted=this.frameTimes.sort((a,b)=>a-b);
+         const medMs=sorted[Math.floor(count*.55)]*1000;
+         this.frameTimes=[];this.windowElapsed=0;
+         const now=performance.now();
+         let changed=false;
+         if(medMs>62){
+           this.fastStreak=0;
+           const prevTier=this.tier,prevExtra=this.extraScale;
+           if(this.tier>0)this.tier=Math.max(0,this.tier-2);
+           else this.extraScale=Math.max(.75,+(this.extraScale-.1).toFixed(2));
+           changed=this.tier!==prevTier||this.extraScale!==prevExtra;
+           if(changed){this.oscillations++;this.upgradeCooldownUntil=now+Math.min(28000,9000+this.oscillations*4000);}
+         }else if(medMs>38){
+           this.fastStreak=0;
+           const prevTier=this.tier,prevExtra=this.extraScale;
+           if(this.tier>0)this.tier=this.tier-1;
+           else this.extraScale=Math.max(.75,+(this.extraScale-.08).toFixed(2));
+           changed=this.tier!==prevTier||this.extraScale!==prevExtra;
+           if(changed){this.oscillations++;this.upgradeCooldownUntil=now+Math.min(28000,8000+this.oscillations*3500);}
+         }else if(medMs<20.5&&now>=this.upgradeCooldownUntil){
+           this.fastStreak++;
+           if(this.fastStreak>=2){
+             this.fastStreak=0;
+             const prevTier=this.tier,prevExtra=this.extraScale;
+             if(this.extraScale<1)this.extraScale=Math.min(1,+(this.extraScale+.1).toFixed(2));
+             else if(this.tier<QUALITY_TIERS.length-1)this.tier=this.tier+1;
+             changed=this.tier!==prevTier||this.extraScale!==prevExtra;
+           }
+         }else{
+           this.fastStreak=0;
+         }
+         if(changed){
+           this.applyQuality(false);
+           this.warmupFrames=5;
+           const info=this.getPerfInfo();
+           this.onQualityChange?.(info);
+           if(!this.autoNotified&&this.tier<=1){
+             this.autoNotified=true;
+             this.onNote?.('기기에 맞춰 그래픽 화질을 자동으로 낮춰 속도를 최적화했어요. ('+info.label+')');
+           }
+         }
+       }
      }
    }
  }

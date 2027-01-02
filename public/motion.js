@@ -374,18 +374,43 @@ export function sample(frames,ms,base={},returnMs=390,entry=base) {
  }
  return returnMs ? blend(before,base,ease((ms-time)/returnMs)) : before;
 }
+// Natural per-expression hold & smooth release timings (ms): [holdMs, releaseMs]
+// Resting moods (neutral, soft, calm) hold steadily; expressive peaks naturally relax back to a gentle baseline.
+const EXPR_DECAY={
+ surprised:[2800,2200],wink:[1800,1400],puff:[2600,1800],whistle:[2600,1800],
+ afraid:[3200,2400],disgust:[3000,2200],perplexed:[3600,2400],skeptical:[3800,2400],
+ amused:[4200,2600],joy:[4400,2800],excited:[4400,2800],angry:[4800,3000],
+ sad:[5200,3200],worried:[5000,3000],pout:[4400,2800],sorry:[4800,2800],
+ shy:[4400,2800],touched:[5000,3000],proud:[4800,2800],curious:[4400,2600],
+ thinking:[4800,2800],focused:[5200,3000],tired:[5400,3200],sleepy:[5600,3200],
+ happy:[6400,3600]
+};
+const REST_MOOD=emotion('soft',.35);
+
 export class Player {
  constructor(notify=()=>{}) {
    this.notify=notify;this.sequence=[];this.from={};this.target={};this.t0=0;this.id='neutral';this.strength=1;
-   this.entry=null;this.lastPose={};
+   this.holdMs=0;this.releaseMs=0;this.entry=null;this.lastPose={};
  }
- moodAt(now) { return blend(this.from,this.target,ease((now-this.t0)/310)) }
+ moodAt(now) {
+   const elapsed=Math.max(0,now-this.t0);
+   const attack=310;
+   if(elapsed<attack)return blend(this.from,this.target,ease(elapsed/attack));
+   if(this.holdMs>0&&this.releaseMs>0){
+     const after=elapsed-attack-this.holdMs;
+     if(after>0)return blend(this.target,REST_MOOD,ease(after/this.releaseMs));
+   }
+   return this.target;
+ }
  run(cue,now=performance.now()) {
-   if(cue.stop){this.sequence=[];this.from={};this.target={};this.id='neutral';this.strength=1;this.entry=null;this.lastPose={};this.notify(null)}
+   if(cue.stop){this.sequence=[];this.from={};this.target={};this.id='neutral';this.strength=1;this.holdMs=0;this.releaseMs=0;this.entry=null;this.lastPose={};this.notify(null)}
    if(cue.expression || cue.intensity!==undefined) {
      this.from=this.moodAt(now);this.t0=now;
      this.id=cue.expression||this.id;this.strength=cue.intensity??1;
      this.target=emotion(this.id,this.strength);
+     const decay=EXPR_DECAY[this.id];
+     this.holdMs=Number.isFinite(Number(cue.holdMs))?Math.max(0,Number(cue.holdMs)):(decay?decay[0]:0);
+     this.releaseMs=decay?decay[1]:(this.holdMs>0?2200:0);
    }
    if(cue.clips?.length) {
      this.entry=this.sequence.length?{...this.lastPose}:null;

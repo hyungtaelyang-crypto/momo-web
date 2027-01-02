@@ -96,12 +96,12 @@ void surface(inout Out o){
    vec2 g=vec2(dot(textureLod(tWrk,u+vec2(e,0),l)-textureLod(tWrk,u-vec2(e,0),l),k),dot(textureLod(tWrk,u-vec2(0,e),l)-textureLod(tWrk,u+vec2(0,e),l),k));hs+=g*.5*.0012/(e*WIN.yw);bump=dot(textureLod(tWrk,u,l)-z,k);cav+=bump*.9;}}
  /* ---- fine skin: head UV near and above the seam, body UV below ---- */
  vec2 hq=head?vUV:vec2(su,${RIM_V}-rimD*2.05),hx=head?ux:vec2(aD.x*.9802,-dD.x*2.05),hy=head?uy:vec2(aD.y*.9802,-dD.y*2.05);float bw=head?0.:smoothstep(.015,.05,rimD);
- float mmpp=1e3*length(toV)/uCam.w,far_=smoothstep(.9,1.5,mmpp),lift=mix(1.,2.8,smoothstep(.12,.34,mmpp)); /* mm of skin per pixel. A pixel of the whole face is wider than a pore and takes most of the relief away, the smoothing over several pictures again half of the rest: what is left, groups of pores and cells, is lifted as much. From afar only the roughness remains */
+ float mmpp=1e3*length(toV)/uCam.w,far_=uFlags.z<.45?1.:smoothstep(.9,1.5,mmpp),lift=mix(1.,2.8,smoothstep(.12,.34,mmpp)); /* mm of skin per pixel. A pixel of the whole face is wider than a pore and takes most of the relief away, the smoothing over several pictures again half of the rest: what is left, groups of pores and cells, is lifted as much. From afar only the roughness remains */
 #ifdef PICTURE
  lift=1.; /* a 3D file keeps the true depth */
 #endif
  vec3 gF=vec3(0),fs=vec3(0,.043,0);if(bw<1.&&far_<1.){vec3 a=gu,b=gv;if(!head){a=(r1*hx.x+r2*hy.x)/det;b=(r1*hx.y+r2*hy.y)/det;}fs=mix(fineSkin(hq,hx,hy,a,b,gF),fs,far_);gF*=1.-far_;}
- if(bw>0.){float hand=smoothstep(.18,.21,abs(vRest.x))*(1.-smoothstep(.80,.90,vRest.y)),w3=mix(.35,1.15,hand);vec4 m2=net(vUV*104.,ux*104.,uy*104.),m3=net(vUV*39.+.3,ux*39.,uy*39.);m2+=vec4(m3.xy*w3/lift,m3.z*w3,m3.w*w3*w3); /* wider furrows, strongest on the hands; they need no lift */
+ if(bw>0.&&uFlags.z>=.45){float hand=smoothstep(.18,.21,abs(vRest.x))*(1.-smoothstep(.80,.90,vRest.y)),w3=mix(.35,1.15,hand);vec4 m2=net(vUV*104.,ux*104.,uy*104.),m3=net(vUV*39.+.3,ux*39.,uy*39.);m2+=vec4(m3.xy*w3/lift,m3.z*w3,m3.w*w3*w3); /* wider furrows, strongest on the hands; they need no lift */
   float q1=dot(gu,gu),q2=dot(gv,gv),q3=dot(gu,gv),e=sqrt((q1-q2)*(q1-q2)+4.*q3*q3),st=smoothstep(.2,.6,(q1+q2-e)/(q1+q2+e+1e-9))*mix(.55,1.,hand);m2*=vec4(st,st,st,st*st); /* where the unwrapping of the body is stretched, as in the armpits, the net would become streaks */
   gF=mix(gF,(du*m2.x+dv*m2.y)*mix(1.,.6,saturate((lift-1.)/1.8)),bw);fs=mix(fs,m2.zwy*vec3(.25,1,0),bw);} /* lifted as much as a face, the back of a hand would look like leather */
  /* as strong as this person's own relief is rough around here, so a smooth face stays smooth */
@@ -157,7 +157,7 @@ void surface(inout Out o){
  for(int i=0;i<lightCount();i++){vec3 L=uLDir[i].xyz,E=uLCol[i].rgb;float ng=dot(Ng,L),nd=dot(Nd,L),nr=dot(Nr,L);float hs_=1.;
   if(ng>-.22||thin>.02)hs_=hairShadow(P,L,nz,.0015);if(ng>-.22){sh[i]=shadow(i,P+Ng*.0010*(1.-saturate(ng)),Ng,nz,.0006)*hs_;}else sh[i]=0.;
   vec3 w=saturate((vec3(nr,nd,nd)+scat)/((1.+scat)*(1.+scat))),s3=vec3(mix(sh[i],sqrt(sh[i]),min(scat.r*1.6,.4)),sh[i],mix(sh[i],sh[i]*sh[i],.15));dif+=E/PI*w*s3*mix(1.,cavity,.5);
-  if(thin>.02)dif+=E/PI*through(i,P,Ng,nz)*thin*saturate(.25-ng*.9)*1.5*hs_;
+  if(thin>.02&&uFlags.z>=.45)dif+=E/PI*through(i,P,Ng,nz)*thin*saturate(.25-ng*.9)*1.5*hs_;
   if(uLCol[i].w>.5&&sh[i]>0.){float nl=saturate(dot(Ns,L));if(nl>0.){vec3 H=normalize(L+V);float nh=saturate(dot(Ns,H)),F=F_Schlick(F0,saturate(dot(V,H))),sa=sq(uLDir[i].w*.5);spc+=E*nl*sh[i]*F*level*mix(lobe(nh,NoV,nl,min(1.,sqrt(a1*a1+sa))),lobe(nh,NoV,nl,min(1.,sqrt(a2*a2+sa))),mixB);}}
   fz+=E/PI*sh[i]*saturate(ng*.75+.25);up_+=E/PI*saturate(dot(chestN,L));}
  if(head)dif+=up_*mix(uMean,vec3(luma(uMean)),.85)*vec3(.94,1.,1.08)*.60*(1.-open_)*smoothstep(.15,-.65,Ng.y)*(1.-pit)*(1.-sock)*smoothstep(1.60,1.53,vRest.y);

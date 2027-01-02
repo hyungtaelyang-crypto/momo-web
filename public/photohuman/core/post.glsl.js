@@ -4,31 +4,33 @@ export const AO = `in vec2 vUV; out vec4 o; uniform sampler2D tDepth,tN; uniform
 float lin(float z){return uProj.z*uProj.w/(uProj.w-z*(uProj.w-uProj.z));}
 vec3 vpos(vec2 uv){float d=lin(textureLod(tDepth,uv,0.).r);return vec3((uv*2.-1.)*uProj.xy*d,-d);}
 void main(){float z=textureLod(tDepth,vUV,0.).r;if(z>=1.){o=vec4(1,1e3,0,1);return;}vec3 P=vpos(vUV),N=normalize(mat3(uView)*octDec(textureLod(tN,vUV,0.).xy)),V=normalize(-P);
- float n=ign(gl_FragCoord.xy,uTime.z),n2=ign(gl_FragCoord.yx+31.7,uTime.z);float vis=0.;const int D=2,S=5;
- for(int pass=0;pass<2;pass++){float R=pass==0?.022:.15;float pr=R/(-P.z*2.*uProj.y);float acc=0.;
+ float n=ign(gl_FragCoord.xy,uTime.z),n2=ign(gl_FragCoord.yx+31.7,uTime.z);float vis=0.;const int D=2;int passes=uFlags.z<.6?1:2,S=uFlags.z<.6?3:5;
+ for(int pass=0;pass<2;pass++){if(pass>=passes)break;float R=passes==1?.09:(pass==0?.022:.15);float pr=R/(-P.z*2.*uProj.y);float acc=0.;
  for(int i=0;i<D;i++){float ph=(float(i)+n)*PI/float(D);vec2 w=vec2(cos(ph),sin(ph));vec3 dv=vec3(w,0),ax=normalize(cross(dv,V)),od=dv-dot(dv,V)*V,pn=N-ax*dot(N,ax);float ln=length(pn);float gm=sign(dot(od,pn))*acos(clamp(dot(pn,V)/max(ln,1e-4),-1.,1.));
   float h[2];for(int s=0;s<2;s++){float sg=s==0?-1.:1.,c=cos(gm+sg*PI*.5);
-   for(int k=0;k<S;k++){float t=(float(k)+n2)/float(S);t=t*t+.02;vec2 uv=vUV+sg*w*t*pr*vec2(uRes.y/uRes.x,1.);vec3 q=vpos(uv)-P;float l=length(q);float f=saturate(1.-sq(l/R));c=max(c,mix(-1.,dot(q/l,V),f));}
+   for(int k=0;k<5;k++){if(k>=S)break;float t=(float(k)+n2)/float(S);t=t*t+.02;vec2 uv=vUV+sg*w*t*pr*vec2(uRes.y/uRes.x,1.);vec3 q=vpos(uv)-P;float l=length(q);float f=saturate(1.-sq(l/R));c=max(c,mix(-1.,dot(q/l,V),f));}
    h[s]=acos(clamp(c,-1.,1.));}
   float h0=gm+max(-h[0]-gm,-PI*.5),h1=gm+min(h[1]-gm,PI*.5);acc+=ln*.25*((cos(gm)+2.*h0*sin(gm)-cos(2.*h0-gm))+(cos(gm)+2.*h1*sin(gm)-cos(2.*h1-gm)));}
  acc=saturate(acc/float(D));vis=pass==0?acc:vis*mix(1.,acc,.9);}
  o=vec4(vis,-P.z,0,1);}`;
-export const AOBLUR = `in vec2 vUV; out vec4 o; uniform sampler2D tIn; void main(){vec2 c=textureLod(tIn,vUV,0.).rg;if(c.y>500.){o=vec4(1);return;}float s=0.,w=0.;for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){vec2 q=textureLod(tIn,vUV+vec2(x,y)*uRes.zw,0.).rg;float k=exp(-abs(q.y-c.y)*180.);s+=q.x*k;w+=k;}o=vec4(s/w,c.y,0,1);}`;
+export const AOBLUR = `in vec2 vUV; out vec4 o; uniform sampler2D tIn; void main(){vec2 c=textureLod(tIn,vUV,0.).rg;if(c.y>500.){o=vec4(1);return;}vec2 tx=1./vec2(textureSize(tIn,0));int r=uFlags.z<.6?1:2;float s=0.,w=0.;for(int y=-2;y<=2;y++){if(abs(y)>r)continue;for(int x=-2;x<=2;x++){if(abs(x)>r)continue;vec2 q=textureLod(tIn,vUV+vec2(x,y)*tx,0.).rg;float k=exp(-abs(q.y-c.y)*180.);s+=q.x*k;w+=k;}}o=vec4(s/w,c.y,0,1);}`;
 /* Subsurface scattering: importance-samples Burley's normalized diffusion profile on a disc in screen space. */
-export const SSS = `in vec2 vUV; out vec4 o; uniform sampler2D tDiff,tAlb; uniform vec4 uScatter; /* rgb mean free path in metres, a = pixels per metre at 1 m */
+export const SSS = `in vec2 vUV; out vec4 o; uniform sampler2D tDiff,tAlb; uniform vec4 uScatter; /* rgb mean free path in metres, a = pixels per metre at 1 m */ uniform int uSssN;
 vec3 prof(float r,vec3 d){vec3 x=-r/d;return (exp(x)+exp(x/3.))/(8.*PI*d*max(r,1e-5));}
 void main(){vec4 c=textureLod(tDiff,vUV,0.);if(c.a<=0.||uScatter.r<=0.){o=c;return;}float z=textureLod(tAlb,vUV,0.).a;vec3 d=uScatter.rgb*c.a;float px=uScatter.a/z;
- float dm=d.r;if(dm*px<.35){o=c;return;} float n=ign(gl_FragCoord.xy,uTime.z)*2.*PI;vec3 s=vec3(0),w=vec3(0);const int S=SSS_N;
- for(int i=0;i<S;i++){float u=(float(i)+.5)/float(S);float r=u<.25?-dm*log(1.-u*4.*.985):-3.*dm*log(1.-(u-.25)/.75*.985);float a=n+float(i)*2.39996323;vec2 uv=vUV+vec2(cos(a),sin(a))*r*px*uRes.zw;
+ float dm=d.r;if(dm*px<.35){o=c;return;} float n=ign(gl_FragCoord.xy,uTime.z)*2.*PI;vec3 s=vec3(0),w=vec3(0);int S=uSssN>0?min(uSssN,SSS_N):SSS_N;
+ for(int i=0;i<SSS_N;i++){if(i>=S)break;float u=(float(i)+.5)/float(S);float r=u<.25?-dm*log(1.-u*4.*.985):-3.*dm*log(1.-(u-.25)/.75*.985);float a=n+float(i)*2.39996323;vec2 uv=vUV+vec2(cos(a),sin(a))*r*px*uRes.zw;
   vec4 q=textureLod(tDiff,uv,0.);float qz=textureLod(tAlb,uv,0.).a;float dz=(qz-z);float R=sqrt(r*r+dz*dz*1.5);vec3 k=prof(R,d)/max(prof(r,vec3(dm)).r,1e-5);k*=step(1e-4,q.a);s+=q.rgb*k;w+=k;}
  vec3 res=mix(c.rgb,s/max(w,1e-4),step(1e-3,w));o=vec4(res,c.a);}`;
 export const COMPOSITE = `in vec2 vUV; layout(location=0) out vec4 o; layout(location=1) out vec4 oV; uniform sampler2D tDiff,tSpec,tAlb,tVel,tHair,tHairV,tDepth,tRoom,tRoomD,tFloor,tSole; uniform vec4 uBg,uFloor; /* turn and scale of the floor picture, height of the panorama's camera, how much of the picture is there */ uniform vec4 uRay[4]; /* right, up, ahead, eye */ uniform float uGnd; /* height of the floor */ uniform vec3 uLensF; /* aperture radius, 1 / focus distance, pixels per radian */ uniform float uWhite;/* brighter than this is white anyway, and would only make hard edges against it */
 uniform vec4 uSole[2]; /* window of each foot's picture in tSole */ uniform vec4 uBody[8]; /* legs, trunk, head as capsules: end and radius, other end */ uniform vec4 uKeyD[3],uKeyC[3]; /* main lights of the room: direction, softness | light on a level floor */ uniform vec3 uAmb,uGndE; /* the rest of the light on the floor; all of it */ ${DECODE}
 /* user lamps: a wide, soft shadow on the floor from the shadow map: first how far away the blockers are, then a blur to match */
-float fallen(int i,vec3 F,float n){vec3 q=shadowUV(i,F);if(q.x<=0.||q.y<=0.||q.x>=1.||q.y>=1.)return 0.;float z=min(q.z-.004/uLInfo[i].y,.9995),s=0.,b=0.,c=0.,m=uLInfo[i].x,r=max(uLDir[i].w,.09),w=min(r*1.1,.35)/m;
- for(int k=0;k<10;k++){float a=(n+float(k)*.381966)*6.2831853,d=textureLod(tShadow,vec3(q.xy+w*sqrt((float(k)+.5)/10.)*vec2(cos(a),sin(a)),float(i)),0.).r;if(d<z){b+=d;c+=1.;}}
+float fallen(int i,vec3 F,float n){if(uLInfo[i].w<.5)return 0.;vec3 q=shadowUV(i,F);if(q.x<=0.||q.y<=0.||q.x>=1.||q.y>=1.)return 0.;float z=min(q.z-.004/uLInfo[i].y,.9995),s=0.,b=0.,c=0.,m=uLInfo[i].x,r=max(uLDir[i].w,.09),w=min(r*1.1,.35)/m;
+ if(uFlags.z<.25){for(int k=0;k<4;k++){float a=(n+float(k)*.25)*6.2831853;s+=1.-step(z,textureLod(tShadow,vec3(q.xy+w*.4*sqrt((float(k)+.5)*.25)*vec2(cos(a),sin(a)),float(i)),0.).r);}vec2 e=min(q.xy,1.-q.xy);return s*.25*smoothstep(0.,.16,min(e.x,e.y));}
+ int nb=uFlags.z<.5?4:10,np=uFlags.z<.5?6:14;
+ for(int k=0;k<10;k++){if(k>=nb)break;float a=(n+float(k)*.381966)*6.2831853,d=textureLod(tShadow,vec3(q.xy+w*sqrt((float(k)+.5)/float(nb))*vec2(cos(a),sin(a)),float(i)),0.).r;if(d<z){b+=d;c+=1.;}}
  if(c<.5)return 0.;w=clamp((z-b/c)*uLInfo[i].y*r,.01,.35)/m;
- for(int k=0;k<14;k++){float a=(n+float(k)*.381966)*6.2831853;s+=1.-step(z,textureLod(tShadow,vec3(q.xy+w*sqrt((float(k)+.5)/14.)*vec2(cos(a),sin(a)),float(i)),0.).r);}vec2 e=min(q.xy,1.-q.xy);return s/14.*smoothstep(0.,.16,min(e.x,e.y));/* the map ends before a long shadow does */}
+ for(int k=0;k<14;k++){if(k>=np)break;float a=(n+float(k)*.381966)*6.2831853;s+=1.-step(z,textureLod(tShadow,vec3(q.xy+w*sqrt((float(k)+.5)/float(np))*vec2(cos(a),sin(a)),float(i)),0.).r);}vec2 e=min(q.xy,1.-q.xy);return s/float(np)*smoothstep(0.,.16,min(e.x,e.y));/* the map ends before a long shadow does */}
 /* share of a round light in direction L that a capsule hides from F */
 float hides(vec3 F,vec3 L,float soft,vec3 A,vec3 B,float r){vec3 u=B-A,w=F-A;float a=dot(u,u),b=dot(u,L),d=dot(u,w),e=dot(L,w),s=clamp((d-b*e)/max(a-b*b,1e-4),0.,1.),t=max(b*s-e,0.);s=clamp((b*t+d)/a,0.,1.);t=max(b*s-e,0.);float x=length(w+L*t-u*s),k=1./max(t*soft,.03);return smoothstep(-1.,1.,(x+r)*k)-smoothstep(-1.,1.,(x-r)*k);}
 /* share of the light that still reaches the floor under and around the person: the same smooth shadow live and in photos, because it does not depend on the lights a photo pass happens to draw */
@@ -54,9 +56,12 @@ vec3 yc(vec3 c){return vec3(dot(c,vec3(.25,.5,.25)),dot(c,vec3(.5,0,-.5)),dot(c,
 void main(){vec3 m=vec3(0),m2=vec3(0),cur=vec3(0);float ws=0.,bd=1e9;vec2 vel=vec2(0);
  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 u=vUV+vec2(x,y)*uRes.zw;vec4 q=textureLod(tCur,u,0.);vec3 c=yc(T(q.rgb));m+=c;m2+=c*c;vec2 d=vec2(x,y)-uJit.zw;float w=mix(exp(-2.2*dot(d,d)),1.,q.a);cur+=c*w;ws+=w;vec4 v=textureLod(tVel,u,0.);if(v.z<bd){bd=v.z;vel=v.xy;}}
  cur/=ws;m/=9.;vec3 sd=sqrt(max(m2/9.-m*m,0.));vec2 pu=vUV-vel;if(uReset>.5||any(lessThan(pu,vec2(0)))||any(greaterThan(pu,vec2(1)))){o=vec4(iT(iy(cur)),1);return;}
- vec2 sz=uRes.xy,sp=pu*sz,t1=floor(sp-.5)+.5,f=sp-t1,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2,t0=(t1-1.)/sz,t3=(t1+2.)/sz,t12=(t1+w2/w12)/sz;
- vec3 h=textureLod(tHist,vec2(t12.x,t0.y),0.).rgb*w12.x*w0.y+textureLod(tHist,vec2(t0.x,t12.y),0.).rgb*w0.x*w12.y+textureLod(tHist,t12,0.).rgb*w12.x*w12.y+textureLod(tHist,vec2(t3.x,t12.y),0.).rgb*w3.x*w12.y+textureLod(tHist,vec2(t12.x,t3.y),0.).rgb*w12.x*w3.y;
- float wt=w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y;ivec2 i0=max(ivec2(t1),ivec2(0)),i1=min(i0+1,ivec2(sz)-1);vec3 A=texelFetch(tHist,i0,0).rgb,B=texelFetch(tHist,ivec2(i1.x,i0.y),0).rgb,C=texelFetch(tHist,ivec2(i0.x,i1.y),0).rgb,D=texelFetch(tHist,i1,0).rgb;h=yc(T(clamp(h/wt,min(min(A,B),min(C,D)),max(max(A,B),max(C,D))))); /* the sharp filter must not swing past its neighbours: beside a bright window that drew a dark line round a turning head */ float mv=length(vel*uRes.xy);vec3 e=sd*mix(1.6,1.05,saturate(mv*.25))+1e-4,q=(h-m)/e;float k=max(abs(q.x),max(abs(q.y),abs(q.z)));if(k>1.)h=m+(h-m)/k;
+ vec3 h;
+ if(uFlags.z<.45){h=yc(T(textureLod(tHist,pu,0.).rgb));}else{
+  vec2 sz=uRes.xy,sp=pu*sz,t1=floor(sp-.5)+.5,f=sp-t1,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2,t0=(t1-1.)/sz,t3=(t1+2.)/sz,t12=(t1+w2/w12)/sz;
+  h=textureLod(tHist,vec2(t12.x,t0.y),0.).rgb*w12.x*w0.y+textureLod(tHist,vec2(t0.x,t12.y),0.).rgb*w0.x*w12.y+textureLod(tHist,t12,0.).rgb*w12.x*w12.y+textureLod(tHist,vec2(t3.x,t12.y),0.).rgb*w3.x*w12.y+textureLod(tHist,vec2(t12.x,t3.y),0.).rgb*w12.x*w3.y;
+  float wt=w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y;ivec2 i0=max(ivec2(t1),ivec2(0)),i1=min(i0+1,ivec2(sz)-1);vec3 A=texelFetch(tHist,i0,0).rgb,B=texelFetch(tHist,ivec2(i1.x,i0.y),0).rgb,C=texelFetch(tHist,ivec2(i0.x,i1.y),0).rgb,D=texelFetch(tHist,i1,0).rgb;h=yc(T(clamp(h/wt,min(min(A,B),min(C,D)),max(max(A,B),max(C,D)))));
+ } /* the sharp filter must not swing past its neighbours: beside a bright window that drew a dark line round a turning head */ float mv=length(vel*uRes.xy);vec3 e=sd*mix(1.6,1.05,saturate(mv*.25))+1e-4,q=(h-m)/e;float k=max(abs(q.x),max(abs(q.y),abs(q.z)));if(k>1.)h=m+(h-m)/k;
  o=vec4(iT(iy(mix(h,cur,max(1./(uAge+1.),mix(.07,.14,saturate(mv*.2)))))),1);}`;
 const COC = `uniform vec4 uLens; /* aperture radius m, focus m, px per rad, max px */
 float coc(float d){return d>500.?0.:min(abs(1./uLens.y-1./d)*uLens.x*uLens.z,uLens.w);}

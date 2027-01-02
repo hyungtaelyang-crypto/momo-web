@@ -37,7 +37,7 @@ void surface(inout Out o){
  vec3 T=normalize(vT.xyz-Ng*dot(Ng,vT.xyz)+1e-6),B=cross(Ng,T)*vT.w*ff;vec2 uv=vUV*uSize;vec2 dx=dFdx(uv),dy=dFdy(uv),r0=vec2(dFdx(vS.x),dFdy(vS.x)),slub=vec2(uv.x*620.,uv.y*7.);float slubW=length(vec2(dFdx(slub.x),dFdy(slub.x)));float px=max(length(dx),length(dy)),nz=ign(gl_FragCoord.xy,uTime.z);
  vec2 tuv=uv*m.y,tx=dx*m.y*.72,ty=dy*m.y*.72;
  /* relief of thick ribs: short height-field march, only while the relief covers more than a few pixels */
- float par=m2.x*L*(1.-smoothstep(.25,.7,px/max(m2.x,1e-5)));
+ float par=uFlags.z<.5?0.:m2.x*L*(1.-smoothstep(.25,.7,px/max(m2.x,1e-5)));
  if(par>1e-5){vec3 v=vec3(dot(V,T),dot(V,B),max(dot(V,Ng),.18));vec2 st=-v.xy/v.z*par*m.y/6.;float h=1.,ph,H,pH=1.;H=1.;for(int i=0;i<6;i++){ph=h;pH=H;H=textureGrad(tFab,vec3(tuv,m.x),tx,ty).b;if(H>=h)break;h-=1./6.;tuv+=st;}if(H>=h&&h<1.){float a=H-h,b=ph-pH+1e-4;tuv-=st*clamp(a/(a+max(b,0.)),0.,1.);}}
  vec4 t=textureGrad(tFab,vec3(tuv,m.x),tx,ty);float near=1.-smoothstep(.24,.5,px*m.y*4.);vec2 dn=(t.xy*2.-1.)*m.z*L*near;float hgt=t.b;   /* ribs of less than two pixels become an even tone, not a pattern of their own */
  vec2 fu=vec2(vUV.x,.5-.5*vUV.y),fx=dFdx(fu),fy=dFdy(fu);vec4 f=textureGrad(tFold,uFig>0.?fu:fu+vec2(0,.5),fx,fy);if(uFig>0.&&uFig<1.)f=mix(textureGrad(tFold,fu+vec2(0,.5),fx,fy),f,uFig);vec2 fn=(f.xy*2.-1.)*1.3;
@@ -64,7 +64,7 @@ void surface(inout Out o){
  vec3 Nm=normalize(T*(fn.x+pk.x)+B*(fn.y+pk.y)+Ng);                                                      /* without yarns: for shadows and soft light */
  /* ---- colour: dyed yarn, garment wash, worn seams ---- */
  float cav=mix(1.,mix(1.-.9*saturate(m.z*m.z),1.1,mix(.645,smoothstep(.0,.92,hgt),near)),L);
- float wash=fbm(vRest*34.+float(part))-.47,wash2=vnoise(vRest*11.+7.)-.5;float yarn=(t.a-.5)*2.;
+ float wash=(uFlags.z<.45?vnoise(vRest*34.+float(part)):fbm(vRest*34.+float(part)))-.47,wash2=vnoise(vRest*11.+7.)-.5;float yarn=(t.a-.5)*2.;
  vec3 base=col.rgb;if(m2.w>0.){float ry=vRest.y*uTall,ty=(ry-.60)/.17,tx_=(abs(vRest.x)-.125)/.055,ts=(ry-.86)/.07,fade=exp(-ty*ty-tx_*tx_)*smoothstep(.01,.085,vRest.z)+.5*exp(-ts*ts)*smoothstep(.06,.13,-vRest.z);base=mix(base,base*1.9+vec3(.05,.06,.072),saturate(fade*(.8+.6*wash2+.6*wash))*saturate(m2.w*1.6));float sf=1.-smoothstep(.35,1.1,slubW),sl=vnoise(vec3(slub,2.))-.5,sw=vnoise(vec3(uv.x*150.,uv.y*3.,9.))-.5;base*=1.+.22*sl*sf+.10*sw;}if(m2.w>0.)base=mix(base,mix(vec3(.62,.63,.62),base,.25),saturate(t.a-.1)*m2.w);else base*=1.+yarn*m2.y;
  float edge=exp(-d/.0016)*(sty==0u?0.:1.),wear=m2.z*(wash*.55+wash2*.35+(f.z-.5)*.35+edge*.55*(.6+puck));base=mix(base*(1.+wear),mix(base,vec3(luma(base))*1.12+.02,.5),saturate(wear*.8));
  base*=1.-.42*groove;tread=0.;
@@ -109,7 +109,7 @@ void main(){vec3 N=normalize(vN),V=normalize(uCam.xyz-vP);float nv=dot(N,V);floa
  o0=vec4(al*c*1.1,a);o1=vec4((vA.xy/vA.w-vB.xy/vB.w)*.5,-(uView*vec4(vP,1.)).z,1.);}`;
   const near = e => { const t = Math.min(1, Math.max(0, (e.pxPerM / Math.max(.2, e.camera.dist) - 1700) / 2000)); return t * t * (3 - 2 * t); };   // only where a fibre covers at least a pixel or so
   const prog = new Program(gl, 'fuzz', engine.prefix + vs, engine.prefix + fs);
-  return { name: 'fuzz', kind: 'hair', visible: e => draws().length > 0 && near(e) > .02, drawHair(e, sh) {
+  return { name: 'fuzz', kind: 'hair', visible: e => e.params.fuzzOn !== false && draws().length > 0 && near(e) > .02, drawHair(e, sh) {
     prog.use(sh); prog.set({ tFab: tiles, uFade: near(e) }); gl.disable(gl.CULL_FACE);
     for (const g of draws()) { prog.set({ uOff: g.off, uSize: g.size, uCol: g.uCol }); gl.bindVertexArray(g.vao); for (let k = 0; k < 2; k++) { prog.set({ uH: g.def.fuzz * (k + 1) / 2, uK: k }); gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0); } } gl.bindVertexArray(null);
   } };

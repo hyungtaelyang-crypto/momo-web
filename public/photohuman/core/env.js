@@ -9,12 +9,12 @@ vec3 fdir(vec2 p){p=p*2.-1.;return normalize(uFace==0?vec3(1,-p.y,-p.x):uFace==1
 vec2 uvOf(vec3 d){return vec2(.5+atan(d.x,-d.z)/(2.*PI),acos(clamp(d.y,-1.,1.))/PI);}
 void main(){vec3 n=fdir(vUV); if(uRough<.01){o=vec4(textureLod(tEq,uvOf(n),0.).rgb,1);return;}
  float s=n.z>=0.?1.:-1.,A=-1./(s+n.z),b=n.x*n.y*A;mat3 B=mat3(vec3(1.+s*n.x*n.x*A,s*b,-s*n.x),vec3(b,s+n.y*n.y*A,-n.y),n);
- float a=uRough*uRough;vec3 c=vec3(0);float w=0.;const int S=96;
+ float a=uRough*uRough;vec3 c=vec3(0);float w=0.;const int S=PRE_S;
  for(int i=0;i<S;i++){float u=(float(i)+.5)/float(S),v=fract(float(i)*.61803398875+.37);float ct=sqrt((1.-u)/(1.+(a*a-1.)*u)),st=sqrt(1.-ct*ct),p=v*2.*PI;vec3 h=B*vec3(st*cos(p),st*sin(p),ct),l=2.*dot(n,h)*h-n;float nl=dot(n,l);
   if(nl>0.){float d=(ct*a*a-ct)*ct+1.,pdf=a*a/(PI*d*d)*.25;float om=1./(float(S)*pdf+1e-5),op=4.*PI/(512.*256.*.6);float lod=max(0.,.5*log2(om/op)+.6);c+=min(textureLod(tEq,uvOf(l),lod).rgb,vec3(400))*nl;w+=nl;}}
  o=vec4(c/w,1);}`;
 export class Environment {
-  constructor(gl, base) { this.gl = gl; this.url = base + 'env/'; this.pPre = new Program(gl, 'prefilter', FULL_VS, PRE_FS); this.cache = {}; this.used = []; this.yaw = 0; this.version = 0; this.hold = null; /* a promise while a photo is made: what has arrived meanwhile waits for its end */ }
+  constructor(gl, base, { size = N } = {}) { this.gl = gl; this.url = base + 'env/'; this.N = size || N; this.mips = this.N <= 128 ? 5 : MIPS; this.pPre = new Program(gl, 'prefilter', FULL_VS, PRE_FS, { PRE_S: this.N <= 128 ? 48 : 96 }); this.cache = {}; this.used = []; this.yaw = 0; this.version = 0; this.hold = null; /* a promise while a photo is made: what has arrived meanwhile waits for its end */ }
   async load() { this.index = await download(this.url + 'index.json', r => r.json()); this.list = this.index.envs; }
   /** Loads and activates an environment. Resolves once it is on the GPU. */
   async set(id) {
@@ -28,14 +28,14 @@ export class Environment {
     const q = new Uint8Array(bin), [w, h] = this.index.size, f = new Float32Array(w * h * 4), lum = new Float32Array(w * h);
     for (let i = 0; i < w * h; i++) { const e = q[i * 4 + 3] ? Math.pow(2, q[i * 4 + 3] - 136) : 0; for (let k = 0; k < 3; k++) f[i * 4 + k] = (q[i * 4 + k] + .5) * e; f[i * 4 + 3] = 1; lum[i] = .2126 * f[i * 4] + .7152 * f[i * 4 + 1] + .0722 * f[i * 4 + 2]; }
     const eq = { tex: gl.createTexture(), target: gl.TEXTURE_2D, w, h, wrapT: 'clamp' }; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, eq.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, f); sampling(gl, eq, { filter: 'mip', wrap: 'repeat' });
-    const cube = { tex: gl.createTexture(), target: gl.TEXTURE_CUBE_MAP }; gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube.tex); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, MIPS, gl.RGBA16F, N, N);
+    const cube = { tex: gl.createTexture(), target: gl.TEXTURE_CUBE_MAP }; gl.bindTexture(gl.TEXTURE_CUBE_MAP, cube.tex); gl.texStorage2D(gl.TEXTURE_CUBE_MAP, this.mips, gl.RGBA16F, this.N, this.N);
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    const fb = gl.createFramebuffer(); for (let k = 0; k < MIPS; k++) for (let s = 0; s < 6; s++) { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + s, cube.tex, k); fullscreen(gl, this.pPre, { fb, w: N >> k, h: N >> k }, { tEq: eq, uFace: s, uRough: k / (MIPS - 1) }); }
+    const fb = gl.createFramebuffer(); for (let k = 0; k < this.mips; k++) for (let s = 0; s < 6; s++) { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + s, cube.tex, k); fullscreen(gl, this.pPre, { fb, w: this.N >> k, h: this.N >> k }, { tEq: eq, uFace: s, uRough: k / (this.mips - 1) }); }
     gl.deleteFramebuffer(fb); freeTex(gl, eq); return { meta: m, cube, model, f, cdf: cdf(lum, w, h), w, h };
   }
   /** The floor seen from above, only fetched once somebody looks at the whole person. Resolves when it is on the GPU. */
   floor() { const c = this.cur; return c.wait ||= imageTexture(this.gl, `${this.url}${c.meta.id}_floor.webp`, { wrap: 'mirror', aniso: 8 }).then(async t => { while (this.hold) await this.hold; return c.floor = t; }).catch(e => { console.warn(e); setTimeout(() => { c.wait = null; }, 15000); /* asked for on every frame, so not at once */ return null; }); }
-  get maxMip() { return MIPS - 1; }
+  get maxMip() { return this.mips - 1; }
   /** cos/sin of the rotation that turns world directions into environment directions; extra = user rotation in radians */
   rot() { const t = -((this.cur.meta.behind - .5) * 2 * Math.PI + this.yaw); return [Math.cos(t), Math.sin(t)]; }
   toWorld(d) { const [c, s] = this.rot(); return [c * d[0] - s * d[2], d[1], s * d[0] + c * d[2]]; }

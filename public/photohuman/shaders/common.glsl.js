@@ -42,20 +42,23 @@ vec3 shadowUV(int i,vec3 P){vec4 q=uLMat[i]*vec4(P,1.);return q.xyz*.5+.5;}
 float shadow(int i,vec3 P,vec3 N,float noise,float bias){
  if(uLInfo[i].w<.5)return 1.; vec3 L=uLDir[i].xyz; float tan_=uLDir[i].w,size=uLInfo[i].x,range=uLInfo[i].y,tx=uLInfo[i].z;
  vec3 q=shadowUV(i,P+N*(bias+tx*1.5*(1.-saturate(dot(N,L))))); if(q.x<=0.||q.y<=0.||q.x>=1.||q.y>=1.)return 1.;
- float z=q.z-(bias*.5+tx)/range,a=noise*6.2831853; int n=uFlags.x>.5?1:12;
- if(n==1){vec2 o=(vec2(hash1(uint(noise*65535.)+uint(uTime.w)*7u),hash1(uint(noise*65535.)+uint(uTime.w)*13u))-.5)*1.2*tx/size;return step(z,textureLod(tShadow,vec3(q.xy+o,float(i)),0.).r);}
+ float z=q.z-(bias*.5+tx)/range,a=noise*6.2831853,qual=uFlags.z;
+ if(uFlags.x>.5){vec2 o=(vec2(hash1(uint(noise*65535.)+uint(uTime.w)*7u),hash1(uint(noise*65535.)+uint(uTime.w)*13u))-.5)*1.2*tx/size;return step(z,textureLod(tShadow,vec3(q.xy+o,float(i)),0.).r);}
+ if(qual<.22)return step(z,textureLod(tShadow,vec3(q.xy,float(i)),0.).r);
+ if(qual<.48){float pr=clamp(tan_*.12,tx*1.4,.035)/size,s=0.;for(int k=0;k<4;k++){float r=sqrt((float(k)+.5)*.25),t=a+float(k)*1.5707963;s+=step(z,textureLod(tShadow,vec3(q.xy+pr*r*vec2(cos(t),sin(t)),float(i)),0.).r);}return s*.25;}
+ int nb=qual<.75?4:8,np=qual<.75?6:12;
  float sr=clamp(tan_*.33,tx*1.5,.10)/size,b=0.,c=0.;
- for(int k=0;k<8;k++){float r=sqrt((float(k)+.5)/8.),t=a+float(k)*2.39996323;float d=textureLod(tShadow,vec3(q.xy+sr*r*vec2(cos(t),sin(t)),float(i)),0.).r;if(d<z){b+=d;c+=1.;}}
+ for(int k=0;k<8;k++){if(k>=nb)break;float r=sqrt((float(k)+.5)/float(nb)),t=a+float(k)*2.39996323;float d=textureLod(tShadow,vec3(q.xy+sr*r*vec2(cos(t),sin(t)),float(i)),0.).r;if(d<z){b+=d;c+=1.;}}
  if(c<.5)return 1.; float pr=min(max((z-b/c)*range*tan_*1.6,tx*1.2)/size,sr) /* never wider than the search, or the shadow ends in an edge */,s=0.;
- for(int k=0;k<n;k++){float r=sqrt((float(k)+.5)/float(n)),t=a+1.+float(k)*2.39996323;s+=step(z,textureLod(tShadow,vec3(q.xy+pr*r*vec2(cos(t),sin(t)),float(i)),0.).r);}
- return s/float(n);}
+ for(int k=0;k<12;k++){if(k>=np)break;float r=sqrt((float(k)+.5)/float(np)),t=a+1.+float(k)*2.39996323;s+=step(z,textureLod(tShadow,vec3(q.xy+pr*r*vec2(cos(t),sin(t)),float(i)),0.).r);}
+ return s/float(np);}
 /* ---- hair volume: optical density of the groom in rest head space, used for soft hair shadows on everything ---- */
 uniform sampler3D tHairVol;
 float hairDensity(vec3 P){vec3 u=(uHairM*vec4(P,1.)).xyz;if(any(lessThan(u,vec3(0)))||any(greaterThan(u,vec3(1))))return 0.;return textureLod(tHairVol,u,0.).r;}
 /* transmittance from P toward direction L through the hair. uHair: x density scale (1/m), y march length (m), z on */
-float hairShadow(vec3 P,vec3 L,float noise,float skip){if(uHair.z<.5)return 1.;float s=0.,st=uHair.y/7.;for(int k=0;k<7;k++)s+=hairDensity(P+L*(skip+(float(k)+noise)*st));return exp(-s*st*uHair.x);}
+float hairShadow(vec3 P,vec3 L,float noise,float skip){if(uHair.z<.5||uFlags.z<.22)return 1.;int stN=uFlags.z<.55?3:7;float s=0.,st=uHair.y/float(stN);for(int k=0;k<7;k++){if(k>=stN)break;s+=hairDensity(P+L*(skip+(float(k)+noise)*st));}return exp(-s*st*uHair.x);}
 /* occlusion of the sky by hair, for ambient light: straight ahead and towards the brighter sky above, which puts the neck in the shade of a beard */
-float hairAmbient(vec3 P,vec3 N){if(uHair.z<.5)return 1.;vec3 U=normalize(N+vec3(0,1.2,0));float s=0.,u=0.;for(int k=1;k<=4;k++){float t=.0036*float(k*k);s+=hairDensity(P+N*t);u+=hairDensity(P+U*t*1.25);}return .5*exp(-s*.0045*uHair.x)+.5*exp(-u*.008*uHair.x);}
+float hairAmbient(vec3 P,vec3 N){if(uHair.z<.5)return 1.;if(uFlags.z<.22)return exp(-hairDensity(P+N*.014)*.012*uHair.x);int stN=uFlags.z<.55?2:4;float sc=uFlags.z<.55?2.:1.;vec3 U=normalize(N+vec3(0,1.2,0));float s=0.,u=0.;for(int k=1;k<=4;k++){if(k>stN)break;float t=.0036*float(k*k)*sc;s+=hairDensity(P+N*t);u+=hairDensity(P+U*t*1.25);}return .5*exp(-s*.0045*sc*uHair.x)+.5*exp(-u*.008*sc*uHair.x);}
 /* ---- screen-space occlusion from the prepass ---- */
 uniform sampler2D tAO;
 float screenAO(vec2 frag){return uFlags.x>.5?1.:textureLod(tAO,frag*uRes.zw,0.).r;}

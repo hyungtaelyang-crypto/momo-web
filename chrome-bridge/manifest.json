@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Momo Web AI Bridge",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "어떤 웹 AI 채팅창(Gemini, DeepSeek, Kimi, ChatGPT, Claude, Grok 등)이든 Momo 웹 서비스 아바타와 실시간 연동하는 독립 크롬 확장 프로그램",
   "permissions": ["storage", "tabs", "scripting"],
   "host_permissions": [

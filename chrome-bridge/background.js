@@ -105,19 +105,20 @@ async function startBgScanLoop() {
   }
 }
 
-async function deliverTextToTab(tabId, text) {
+async function deliverTextToTab(tabId, text, image = '', imageName = 'momo-avatar.jpg') {
   let tab;
   try { tab = await chrome.tabs.get(tabId); } catch { tab = null; }
   if (!tab || !isWebUrl(tab.url)) {
     await chrome.storage.local.set({ boundTabId: null, boundTitle: '' });
     return false;
   }
-  let resp = await sendTabMessage(tabId, { type: 'MOMO_SUBMIT_TEXT', text });
+  const msg = { type: 'MOMO_SUBMIT_TEXT', text, ...(image ? { image, imageName } : {}) };
+  let resp = await sendTabMessage(tabId, msg);
   if (!resp) {
     try {
       await ensureInjected(tabId);
       await new Promise((r) => setTimeout(r, 150));
-      resp = await sendTabMessage(tabId, { type: 'MOMO_SUBMIT_TEXT', text });
+      resp = await sendTabMessage(tabId, msg);
     } catch {}
   }
   // Immediately boost background reply scanning for 60s after sending a prompt!
@@ -168,8 +169,8 @@ async function startBgOutboxLoop() {
           const cur = await getConfig();
           if (cur.enabled && !cur.avatarOnly && cur.boundTabId !== null) {
             for (const it of j.items) {
-              if (!it?.text) continue;
-              await deliverTextToTab(cur.boundTabId, it.text);
+              if (!it?.text && !it?.image) continue;
+              await deliverTextToTab(cur.boundTabId, it.text || '', it.image || '', it.imageName || 'momo-avatar.jpg');
             }
           }
         }

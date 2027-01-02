@@ -11,22 +11,33 @@
   <span class="badge">AI LIVE</span>
  </div>
  <div class="tools">
-  <button id="keyPill" class="pill" title="모바일·PC 직접 통화/채팅용 API 키 설정 (Gemini 무료 가능)"><i data-i="Sparkles"></i><span>API 키 설정</span></button>
-  <button id="downloadBridgeBtn" class="pill desktopOnly" title="PC 웹 AI 연동용 크롬 확장 프로그램 다운로드 및 설치 안내"><i data-i="Download"></i><span>크롬 확장 받기</span></button>
-  <button id="copyPromptBtn" class="pill desktopOnly" title="모든 웹 AI 채팅창에 붙여넣을 아바타 제어 규칙 복사"><i data-i="Copy"></i><span>웹 AI 프롬프트 복사</span></button>
+  <div id="modeSwitch" class="modeSwitch pcOnly" role="tablist" aria-label="AI 연결 방식 선택">
+   <button id="modePluginBtn" type="button" role="tab" aria-selected="true" class="modeBtn active" title="API 키 없이 크롬 플러그인으로 웹 AI 대화창 연결 (PC 추천 · 모바일 미지원)"><i data-i="Cable"></i><span>대화창 연결</span></button>
+   <button id="modeApiBtn" type="button" role="tab" aria-selected="false" class="modeBtn" title="API 키로 직접 채팅 및 실시간 음성 통화"><i data-i="Sparkles"></i><span>API 키</span></button>
+  </div>
+  <button id="downloadBridgeBtn" class="pill pluginOnly pcOnly" title="크롬 플러그인 설치 · 방 코드 · 프롬프트 안내"><i data-i="Download"></i><span>플러그인 안내</span></button>
+  <button id="keyPill" class="pill apiOnly" hidden title="Gemini · OpenAI · Claude API 키 설정"><i data-i="Sparkles"></i><span>API 키 설정</span></button>
   <button id="compactBtn" class="round" aria-label="아바타만 보기" title="아바타만 보기 (대화창 접기/펼치기)"><i data-i="Eye"></i></button>
   <div class="menuWrap">
    <button id="menuBtn" class="pill" aria-haspopup="menu" aria-expanded="false" title="메뉴 열기"><i data-i="SlidersHorizontal"></i><span>메뉴</span><i data-i="ChevronDown"></i></button>
    <div id="dropdown" class="dropdown" role="menu" hidden>
-    <button type="button" role="menuitem" data-menu="bridge"><i data-i="Cable"></i><span>크롬 확장 다운로드 · 방 코드</span></button>
-    <button type="button" role="menuitem" data-menu="voice"><i data-i="AudioLines"></i><span>음성 · TTS 목소리 설정</span></button>
+    <div class="menuSection">현재 연결 방식 설정</div>
+    <button type="button" role="menuitem" class="pluginOnly pcOnly" data-menu="bridge"><i data-i="Cable"></i><span>크롬 플러그인 설치 · 방 코드</span></button>
+    <button type="button" role="menuitem" class="pluginOnly pcOnly" data-menu="copyPrompt"><i data-i="Copy"></i><span>웹 AI 프롬프트 바로 복사</span></button>
+    <button type="button" role="menuitem" class="apiOnly" data-menu="key" hidden><i data-i="Sparkles"></i><span>API 키 · AI 모델 설정</span></button>
+    <hr>
+    <div class="menuSection">아바타 · 연기</div>
     <button type="button" role="menuitem" data-menu="look"><i data-i="UserRoundPen"></i><span>외모 · 의상 수동 편집</span></button>
     <button type="button" role="menuitem" data-menu="motion"><i data-i="Smile"></i><span>표정 · 동작 · 스튜디오 안무</span></button>
-    <button type="button" role="menuitem" data-menu="stage"><i data-i="Image"></i><span>카메라 · 배경 설정</span></button>
     <button type="button" role="menuitem" data-menu="photo"><i data-i="ScanFace"></i><span>사진으로 얼굴 만들기</span></button>
     <button type="button" role="menuitem" data-menu="faces"><i data-i="LayoutGrid"></i><span>저장된 얼굴 불러오기</span></button>
     <hr>
-    <button type="button" role="menuitem" data-menu="key"><i data-i="Sparkles"></i><span>API 키 설정 (선택)</span></button>
+    <div class="menuSection">음성 · 화면 · 속도</div>
+    <button type="button" role="menuitem" data-menu="capture"><i data-i="Image"></i><span>현재 아바타 화면 AI에게 보여주기</span></button>
+    <button type="button" role="menuitem" data-menu="voice"><i data-i="AudioLines"></i><span>음성 · TTS 목소리 설정</span></button>
+    <button type="button" role="menuitem" data-menu="stage"><i data-i="Image"></i><span>카메라 · 배경 · 화질(속도)</span></button>
+    <hr>
+    <div class="menuSection">기타</div>
     <button type="button" role="menuitem" data-menu="ai"><i data-i="Zap"></i><span>AI 도구 규격 · 직접 테스트</span></button>
     <button type="button" role="menuitem" data-menu="restart"><i data-i="MessageCirclePlus"></i><span>대화 초기화</span></button>
    </div>
@@ -43,9 +54,9 @@
   </div>
   <div class="topRight">
    <div id="callBar" class="glass" aria-label="음성 대화 제어">
-    <button id="liveCallBtn" class="callMain" title="실시간 AI 음성 통화 시작/종료 (Gemini · OpenAI)"><i data-i="PhoneCall"></i><span>실시간 통화</span></button>
-    <button id="muteBtn" class="round" hidden aria-label="마이크 음소거" title="마이크 음소거"><i data-i="Mic"></i></button>
-    <button id="webVoiceBtn" class="callSub" title="음성으로 말하기 (API 키 또는 PC 웹 AI 브릿지)"><i data-i="Mic"></i><span>말하기</span></button>
+    <button id="liveCallBtn" class="callMain apiOnly" hidden title="실시간 AI 음성 통화 시작/종료 (API 키 방식 전용 · Gemini / OpenAI)"><i data-i="PhoneCall"></i><span>실시간 통화</span></button>
+    <button id="muteBtn" class="round apiOnly" hidden aria-label="마이크 음소거" title="마이크 음소거"><i data-i="Mic"></i></button>
+    <button id="webVoiceBtn" class="callSub" title="음성으로 말하기"><i data-i="Mic"></i><span>말하기</span></button>
     <button id="ttsBtn" class="round" aria-label="TTS 음성 읽기 켜기/끄기 (끄면 아바타 조종 전용)" title="TTS 음성 읽기 켜기/끄기 (외부 AI 자체 음성 사용 시 끄기)"><i data-i="Volume2"></i></button>
     <button id="voiceSettingsBtn" class="round" aria-label="목소리 설정" title="TTS 목소리 · 속도 · 음높이 설정"><i data-i="AudioLines"></i></button>
    </div>
@@ -63,6 +74,13 @@
      <button id="restart" class="round" aria-label="새 대화" title="새 대화"><i data-i="MessageCirclePlus"></i></button>
     </div>
    </div>
+   <details id="modeGuide" class="modeGuide">
+    <summary id="modeGuideSummary">
+     <span id="modeGuideTitle">🔌 대화창 연결 방식 (API 키 불필요 · PC 전용)</span>
+     <span class="guideMore">자세히 ▾</span>
+    </summary>
+    <div id="modeGuideBody" class="modeGuideBody"></div>
+   </details>
    <div id="messages" aria-live="polite"></div>
    <div id="starters">
     <p><i data-i="Sparkles"></i>AI에게 바로 맡겨 보세요</p>

@@ -1,5 +1,5 @@
 import {moves,faces,framesFor,channels,limits} from './motion.js';
-import {glassesStyles,glassesColors,lensColors,frameLimits,people,defaultLook,mergeLook,shapeFields,hairStyles,colors,eyes,tops,bottoms,shoes,topColors,bottomColors,shoeColors,lookName} from './looks.js';
+import {glassesStyles,glassesColors,lensColors,frameLimits,people,defaultLook,mergeLook,shapeFields,hairStyles,beardStyles,colors,eyes,tops,bottoms,shoes,topColors,bottomColors,shoeColors,lookName} from './looks.js';
 export class InputError extends Error{}
 const insist=(v,msg='입력 형식이 올바르지 않아요.')=>{if(!v)throw new InputError(msg)};
 const obj=d=>!!d&&typeof d==='object'&&!Array.isArray(d);
@@ -11,11 +11,11 @@ function values(items,spec){
  for(const [k,v] of Object.entries(items))insist(has(spec,k)&&numeric(v,spec[k].min,spec[k].max),'허용 범위를 벗어난 항목이 있어요. '+k.slice(0,45));
 }
 function validateName(s){
- insist(typeof s==='string'&&/^[가-힣a-zA-Z0-9][가-힣a-zA-Z0-9 _-]{0,22}$/.test(s)&&!has(Object.prototype,s),'이름은 한글, 영문, 숫자로 1~23자까지 가능해요.');
+ insist(typeof s==='string'&&s.trim().length>=1&&s.trim().length<=32&&!has(Object.prototype,s),'이름은 1~32자까지 가능해요.');
 }
 export const fresh=()=>({looks:[],customs:[],current:defaultLook()});
 export function catalog(state){
- return {glassesStyles,glassesColors,lensColors,frameLimits,people,faces,moves,channels,limits,shapeFields,hairStyles,colors,eyes,tops,bottoms,shoes,topColors,bottomColors,shoeColors,shots:shotNames,scenes:sceneNames,...state};
+ return {glassesStyles,glassesColors,lensColors,frameLimits,people,faces,moves,channels,limits,shapeFields,hairStyles,beardStyles,colors,eyes,tops,bottoms,shoes,topColors,bottomColors,shoeColors,shots:shotNames,scenes:sceneNames,...state};
 }
 function checkClothes(c){
  only(c,['top','topColor','bottom','bottomColor','shoes','shoeColor']);
@@ -25,7 +25,7 @@ function checkClothes(c){
  for(const k of ['topColor','bottomColor','shoeColor'])if(k in c)insist(typeof c[k]==='string'&&/^#[0-9a-fA-F]{6}$/.test(c[k]),'의상 색상은 #RRGGBB 형식으로 입력해 주세요.');
 }
 export function checkLook(patch) {
- only(patch,['shape','base','photo','color','eyes','hair','clothes','glasses']);
+ only(patch,['shape','base','photo','color','eyes','hair','beard','hairDye','lipColor','clothes','glasses']);
  if('photo' in patch){
   insist(patch.photo===null||patch.photo===''||(typeof patch.photo==='string'&&/^my-[a-zA-Z0-9_-]{2,40}$/.test(patch.photo)),'잘못된 사진 얼굴 ID예요.');
  }
@@ -36,16 +36,19 @@ export function checkLook(patch) {
    if(k in g)insist(has(table,g[k]),'지원하지 않는 안경 옵션이에요. '+k);
   for(const [k,v] of Object.entries(frameLimits))if(k in g)insist(numeric(g[k],v.min,v.max),'안경 조절 범위를 확인해 주세요. '+k);
  }
- for(const [k,table] of Object.entries({base:people,color:colors,hair:hairStyles,eyes}))if(k in patch)insist(has(table,patch[k]),'사용할 수 없는 외모 항목이에요. '+k);
+ for(const [k,table] of Object.entries({base:people,color:colors,hair:hairStyles,beard:beardStyles}))if(k in patch)insist(has(table,patch[k]),'사용할 수 없는 외모 항목이에요. '+k);
+ if('eyes' in patch)insist(has(eyes,patch.eyes)||(typeof patch.eyes==='string'&&/^#[0-9a-fA-F]{6}$/.test(patch.eyes)),'지원하지 않는 눈 색상이에요.');
+ if('hairDye' in patch)insist(patch.hairDye===''||patch.hairDye===null||(typeof patch.hairDye==='string'&&/^#[0-9a-fA-F]{6}$/.test(patch.hairDye)),'염색 색상은 #RRGGBB 형식으로 입력해 주세요.');
+ if('lipColor' in patch)insist(patch.lipColor===''||patch.lipColor===null||(typeof patch.lipColor==='string'&&/^#[0-9a-fA-F]{6}$/.test(patch.lipColor)),'입술 색상은 #RRGGBB 형식으로 입력해 주세요.');
  if('shape' in patch)values(patch.shape,shapeFields);
  if('clothes' in patch)checkClothes(patch.clothes);
 }
 export function checkFrames(list){
- insist(Array.isArray(list)&&list.length>=1&&list.length<=36,'표정은 1~36단계로 만들 수 있어요.');
+ insist(Array.isArray(list)&&list.length>=1&&list.length<=120,'표정은 1~120단계로 만들 수 있어요.');
  let time=-1;
  for(const f of list){
   only(f,['ms','values']);
-  insist(Number.isInteger(f.ms)&&f.ms>time&&f.ms<=30000,'ms는 0~30000 사이에서 시간 순으로 증가해야 해요.');
+  insist(Number.isInteger(f.ms)&&f.ms>time&&f.ms<=120000,'ms는 0~120000 사이에서 시간 순으로 증가해야 해요.');
   values(f.values,channels);time=f.ms;
  }
  insist(list.some(f=>Object.keys(f.values).length),'조절할 항목을 하나 이상 선택해 주세요.');
@@ -56,19 +59,19 @@ export const sceneNames=['office','studio','beach','softbox','loft','forest','ci
 export function command(data,state) {
  only(data,['text','expression','intensity','actions','frames','speed','stop','speak','face','saveFaceAs','saveAs','selectFace','shot','scene','camera','renameFace','deleteFace']);
  const {text='',expression,intensity,actions=[],frames,speed=1,stop=false,speak=true,face,saveFaceAs,saveAs,selectFace,shot,scene,camera,renameFace,deleteFace}=data;
- insist(typeof text==='string'&&text.length<=1200&&typeof stop==='boolean'&&typeof speak==='boolean');
+ insist(typeof text==='string'&&text.length<=4000&&typeof stop==='boolean'&&typeof speak==='boolean');
  insist(expression===undefined||has(faces,expression),'지원하지 않는 표정이에요.');
  insist(shot===undefined||shotNames.includes(shot),'지원하지 않는 카메라 구도예요.');
  insist(scene===undefined||sceneNames.includes(scene),'지원하지 않는 배경이에요.');
  if(camera!==undefined){
   only(camera,['yaw','pitch','zoom','reset']);
-  if('yaw' in camera)insist(numeric(camera.yaw,-85,85),'카메라 좌우 각도는 -85~85° 사이로 입력해 주세요.');
-  if('pitch' in camera)insist(numeric(camera.pitch,-22,36),'카메라 상하 각도는 -22~36° 사이로 입력해 주세요.');
-  if('zoom' in camera)insist(numeric(camera.zoom,.45,2.6),'카메라 배율은 0.45~2.6 사이로 입력해 주세요.');
+  if('yaw' in camera)insist(numeric(camera.yaw,-180,180),'카메라 좌우 각도는 -180~180° 사이로 입력해 주세요.');
+  if('pitch' in camera)insist(numeric(camera.pitch,-45,60),'카메라 상하 각도는 -45~60° 사이로 입력해 주세요.');
+  if('zoom' in camera)insist(numeric(camera.zoom,.3,4),'카메라 배율은 0.3~4.0 사이로 입력해 주세요.');
   if('reset' in camera)insist(typeof camera.reset==='boolean');
  }
  insist(intensity===undefined||numeric(intensity,0,1),'표정 강도는 0~1 사이로 입력해 주세요.');
- insist(numeric(speed,.4,2)&&Array.isArray(actions)&&actions.length<=8,'동작은 최대 8개, 속도는 0.4~2배까지 가능해요.');
+ insist(numeric(speed,.2,4)&&Array.isArray(actions)&&actions.length<=16,'동작은 최대 16개, 속도는 0.2~4배까지 가능해요.');
  const clips=actions.map(id=>{
    const m=moves.find(a=>a.id===id||a.name===id)||state.customs.find(a=>a.id===id);
    insist(m,'등록되지 않은 동작이에요.');
@@ -77,7 +80,7 @@ export function command(data,state) {
  if(frames!==undefined) {checkFrames(frames);clips.push({name:saveAs||'직접 만든 표정',frames})}
  const next={...state};
  if(saveAs!==undefined){
-  validateName(saveAs);insist(frames&&state.customs.length<60,'표정 단계가 필요해요. 최대 60개까지 저장할 수 있어요.');
+  validateName(saveAs);insist(frames&&state.customs.length<200,'표정 단계가 필요해요. 최대 200개까지 저장할 수 있어요.');
   insist(![...moves,...state.customs].some(m=>[m.id,m.name].includes(saveAs)),'같은 이름의 동작이 있어요. 다른 이름으로 저장해 주세요.');
   next.customs=[...state.customs,{id:saveAs,name:saveAs,frames}];
  }
@@ -93,13 +96,12 @@ export function command(data,state) {
  }
  if(saveFaceAs!==undefined){
   validateName(saveFaceAs);
-  insist(!Object.values(people).includes(saveFaceAs),'기본 인물과 다른 이름으로 저장해 주세요.');
   const saved={...next.current,name:saveFaceAs};
   const idx=next.looks.findIndex(x=>x.name===saveFaceAs);
   if(idx>=0){
    next.looks=next.looks.map((x,i)=>i===idx?saved:x);
   }else{
-   insist(next.looks.length<60,'얼굴은 최대 60개까지 저장할 수 있어요.');
+   insist(next.looks.length<200,'얼굴은 최대 200개까지 저장할 수 있어요.');
    next.looks=[...next.looks,saved];
   }
   next.current=saved;
@@ -108,14 +110,13 @@ export function command(data,state) {
   const from=typeof renameFace==='string'?next.current.name:renameFace?.from;
   const to=typeof renameFace==='string'?renameFace:renameFace?.to;
   validateName(to);
-  insist(!Object.values(people).includes(to),'기본 인물과 다른 이름으로 입력해 주세요.');
   insist(!next.looks.some(x=>x.name===to&&x.name!==from),'같은 이름의 얼굴이 이미 있어요.');
   const updated={...next.current,name:to};
   if(from&&next.looks.some(x=>x.name===from)){
    next.looks=next.looks.map(x=>x.name===from?updated:x);
    next.current=updated;
   }else{
-   insist(next.looks.length<60,'얼굴은 최대 60개까지 저장할 수 있어요.');
+   insist(next.looks.length<200,'얼굴은 최대 200개까지 저장할 수 있어요.');
    next.current=updated;next.looks=[...next.looks,updated];
   }
  }

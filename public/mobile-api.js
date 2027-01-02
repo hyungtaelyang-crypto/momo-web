@@ -53,23 +53,23 @@ export async function mobileApi(path,body){
   return {ok:true,displays:1,cue,looks:next.looks,customs:next.customs,current:next.current};
  }
  if(path==='chat'){
-  const {provider='gemini',message,history=[],key='',model='',baseUrl=''}=body||{};
+  const {provider='gemini',message,history=[],key='',model='',baseUrl='',image=null}=body||{};
   if(typeof message!=='string'||!message.trim()||message.length>1500){
    throw new InputError('메시지를 입력해 주세요.');
   }
   let res;
   if(provider==='openai'){
-   res=await openaiCompatibleChat({message,history,key,model:model||'gpt-4.1-mini',baseUrl:'https://api.openai.com/v1',requireKey:true,state:cur});
+   res=await openaiCompatibleChat({message,history,key,model:model||'gpt-4.1-mini',baseUrl:'https://api.openai.com/v1',requireKey:true,state:cur,image});
   }else if(provider==='claude'){
-   res=await claudeChat({message,history,key,model:model||'claude-sonnet-4-20250514',state:cur});
+   res=await claudeChat({message,history,key,model:model||'claude-sonnet-4-20250514',state:cur,image});
   }else if(provider==='custom'){
-   res=await openaiCompatibleChat({message,history,key,model:model||'google/gemini-2.5-flash',baseUrl:baseUrl||'https://openrouter.ai/api/v1',requireKey:true,state:cur});
+   res=await openaiCompatibleChat({message,history,key,model:model||'google/gemini-2.5-flash',baseUrl:baseUrl||'https://openrouter.ai/api/v1',requireKey:true,state:cur,image});
   }else{
-   res=await gemini({message,history,key,model:'auto',state:cur});
+   res=await gemini({message,history,key,model:'auto',state:cur,image});
   }
   const {next,cue}=command(res.cmd,cur);
   saveState(next);
-  return {...cue,nextVoice:res.nextVoice||'',looks:next.looks,customs:next.customs,current:next.current};
+  return {...cue,nextVoice:res.nextVoice||'',captureRequest:res.captureRequest||null,looks:next.looks,customs:next.customs,current:next.current};
  }
  throw new Error('지원하지 않는 요청이에요: '+path);
 }

@@ -107,12 +107,13 @@ function downsampleTo16k(input,inRate){
 }
 
 export class GeminiLiveCall {
- constructor({onStatus,onCue,onVoiceChange,onTranscript,onActionLog,notify,getState}){
+ constructor({onStatus,onCue,onVoiceChange,onTranscript,onActionLog,onCaptureRequest,notify,getState}){
   this.onStatus=onStatus||(()=>{});
   this.onCue=onCue||(()=>{});
   this.onVoiceChange=onVoiceChange||(()=>{});
   this.onTranscript=onTranscript||(()=>{});
   this.onActionLog=onActionLog||(()=>{});
+  this.onCaptureRequest=onCaptureRequest||(()=>{});
   this.notify=notify||(()=>{});
   this.getState=getState||(()=>({current:{base:'ingrid',name:'엘리'},looks:[],customs:[]}));
   this.active=false;
@@ -293,6 +294,16 @@ export class GeminiLiveCall {
    return true;
   }catch{return false}
  }
+ sendImage(base64,mimeType='image/jpeg',caption=''){
+  if(!base64||!this.active||!this.ws||this.ws.readyState!==1)return false;
+  try{
+   this.ws.send(JSON.stringify({
+    realtimeInput:{mediaChunks:[{mimeType,data:base64}]}
+   }));
+   if(caption)this.sendText(caption,true);
+   return true;
+  }catch{return false}
+ }
 
  _buildSetup({model,withTools,withTranscription,fastTuning,voice}){
   const state=this.getState();
@@ -433,9 +444,12 @@ export class GeminiLiveCall {
    try{
     const curState=this.getState();
     for(const fc of calls){
-     const {cmd,nextVoice,summary}=translateToolCall(fc.name,fc.args,curState);
+     const {cmd,nextVoice,summary,captureRequest}=translateToolCall(fc.name,fc.args,curState);
      if(cmd&&Object.keys(cmd).some(k=>k!=='speak')){
       Promise.resolve().then(()=>this.onCue(cmd)).catch(()=>{});
+     }
+     if(captureRequest){
+      Promise.resolve().then(()=>this.onCaptureRequest(captureRequest)).catch(()=>{});
      }
      if(summary)this.onActionLog(summary);
      if(nextVoice){

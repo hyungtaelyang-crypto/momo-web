@@ -20,19 +20,39 @@ header{display:flex;align-items:center;justify-content:space-between;padding:0 v
 
 .tools,.toolrow,.topLeft,.topRight,.line,h2,.title,.entry,.chips,#thumbs,#preparing{display:flex;align-items:center;gap:9px}
 .tools{gap:8px}
+.modeSwitch{display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:999px;background:#eceaf6;border:1px solid #dfdbf0}
+.modeBtn{padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;color:#5b5d74;gap:5px;transition:all .15s}
+.modeBtn svg{width:15px;height:15px;color:#737692}
+.modeBtn:hover{background:rgba(255,255,255,.55);color:var(--accent)}
+.modeBtn.active{background:var(--accent);color:#fff;box-shadow:0 2px 8px #7252e833}
+.modeBtn.active svg{color:#fff}
+#downloadBridgeBtn{border-color:#d5c8fb;background:#f5f1ff;color:#583bc9;font-weight:650}
+#downloadBridgeBtn:hover{background:#ebe3ff;color:#4a2ec0}
 .pill{font-size:13.5px;background:#fff;border:1px solid #e2e2eb;border-radius:23px;padding:8px 14px;color:#454755;box-shadow:0 2px 6px #27273706}
 .pill svg{width:16px;height:16px;color:var(--accent)}
 .pill svg:last-child,#name svg{width:15px;color:#56586b}
-#keyPill.ready{border-color:#bde8d5;background:#f3fcf7;color:#147d56}
-#keyPill.ready svg{color:var(--live)}
+#keyPill.ready{border-color:#bde8d5!important;background:#f3fcf7!important;color:#147d56!important}
+#keyPill.ready svg{color:var(--live)!important}
 #compactBtn.active{background:#eae5ff;color:#6546d9}
-#downloadBridgeBtn{border-color:#d5c8fb;background:#f5f1ff;color:#583bc9;font-weight:650}
-#downloadBridgeBtn:hover{background:#ebe3ff;color:#4a2ec0}
 .round{width:38px;height:38px;padding:0;border-radius:50%;color:#575b6d;flex:none}
 .tools .round:hover{background:#ececf5}
 
 .menuWrap{position:relative}
-.dropdown{position:absolute;top:calc(100% + 8px);right:0;min-width:236px;background:#fff;border:1px solid #e4e3ef;border-radius:18px;padding:7px;box-shadow:0 16px 46px #1e18421f;display:flex;flex-direction:column;gap:2px;z-index:30}
+.dropdown{position:absolute;top:calc(100% + 8px);right:0;min-width:258px;max-height:calc(100dvh - 84px);overflow-y:auto;background:#fff;border:1px solid #e4e3ef;border-radius:18px;padding:7px;box-shadow:0 16px 46px #1e18421f;display:flex;flex-direction:column;gap:2px;z-index:30}
+.menuSection{font-size:11px;font-weight:700;color:#8a8ca0;padding:6px 12px 3px;letter-spacing:.02em}
+body.mobileClient .pcOnly{display:none!important}
+.modeGuide{border-bottom:1px solid var(--line);background:#faf9ff;font-size:12.5px}
+.modeGuide summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 18px;color:#494468;font-weight:600;user-select:none}
+.modeGuide summary::-webkit-details-marker{display:none}
+.modeGuide .guideMore{font-size:11.5px;color:var(--accent);font-weight:600;flex:none}
+.modeGuide[open] .guideMore{opacity:.75}
+.modeGuideBody{padding:0 18px 12px;color:#5a5d73;line-height:1.6;display:flex;flex-direction:column;gap:8px}
+.modeGuideBody ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
+.modeGuideBody .guideActions{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.modeGuideBody .guideActions button{font-size:12px;padding:6px 11px;border-radius:999px}
+.modeDetailBox{background:#f7f5ff;border:1px solid #e4dcff;border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:12.5px;line-height:1.6;color:#4d4a66}
+.modeDetailBox strong{color:#352874}
+.modeDetailBox ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:3px}
 .dropdown button{width:100%;justify-content:flex-start;padding:10px 12px;border-radius:11px;font-size:13.5px;color:#36384a;font-weight:550;gap:10px}
 .dropdown button svg{width:17px;height:17px;color:var(--accent)}
 .dropdown button:hover{background:#f4f1ff;color:var(--accent)}
@@ -184,7 +204,9 @@ dialog::backdrop{background:#211e3457;backdrop-filter:blur(5px)}
  .desktopOnly{display:none!important}
  header{height:58px;padding:0 12px}
  .brand{font-size:21px}.brand img{width:26px;height:26px}
- .tools{gap:5px}.tools .pill{padding:6px 11px;font-size:12.5px}
+ .tools{gap:5px}.tools .pill{padding:6px 10px;font-size:12px}
+ .modeSwitch{padding:2px;gap:2px}.modeBtn{padding:5px 9px;font-size:11.5px}.modeBtn svg{width:13px;height:13px}
+ .modeGuide summary{padding:7px 14px;font-size:12px}.modeGuideBody{padding:0 14px 10px;font-size:12px}
  main{display:grid;grid-template-columns:100%;grid-template-rows:minmax(0,1.15fr) minmax(0,1fr);gap:10px;padding:0 10px 10px}
  main.compact{grid-template-rows:1fr}
  #stage,#side{border-radius:19px}
@@ -200,7 +222,11 @@ dialog::backdrop{background:#211e3457;backdrop-filter:blur(5px)}
  .entry{min-height:46px;padding:5px 7px 5px 13px}.entry .round{width:34px;height:34px}
  #content{padding:16px}
 }
+.capturePreview{display:block;width:100%;max-height:280px;object-fit:contain;border-radius:14px;background:#161621;border:1px solid var(--line);margin:8px 0 10px}
+.captureReason{padding:10px 12px;border-radius:11px;background:rgba(124,92,255,.08);border:1px solid rgba(124,92,255,.22);font-size:13px;line-height:1.5;margin:6px 0 10px}
 @media(max-width:600px){
  #webVoiceBtn span{display:none}
  #webVoiceBtn{width:30px;padding:0}
+ #downloadBridgeBtn span,#keyPill span{display:none}
+ #downloadBridgeBtn,#keyPill{padding:6px 9px}
 }

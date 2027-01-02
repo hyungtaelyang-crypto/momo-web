@@ -30,9 +30,9 @@ vec3 fibre(vec3 T,vec3 V,vec3 L,vec3 sa,float b,float shine,float through){
  return vec3(r)+tt+trt;}
 /* light blocked by the body: a few taps are enough because every strand point gets its own pattern */
 float bodyShadow(int i,vec3 P,vec3 N,float nz){vec3 L=uLDir[i].xyz;float size=uLInfo[i].x,tx=uLInfo[i].z;vec3 q=shadowUV(i,P+N*.0022+L*.0015);if(q.x<=0.||q.y<=0.||q.x>=1.||q.y>=1.)return 1.;float z=q.z-(tx*1.2)/uLInfo[i].y;
- if(uFlags.x>.5)return step(z,textureLod(tShadow,vec3(q.xy,float(i)),0.).r);float r=clamp(uLDir[i].w*.022,tx*1.3,.022)/size,s=0.;for(int k=0;k<5;k++){float a=(float(k)+nz)*2.3999632+nz*6.28,e=r*sqrt((float(k)+.5)*.2);s+=step(z,textureLod(tShadow,vec3(q.xy+e*vec2(cos(a),sin(a)),float(i)),0.).r);}return s*.2;}
+ if(uFlags.x>.5||uFlags.z<.3)return step(z,textureLod(tShadow,vec3(q.xy,float(i)),0.).r);int taps=uFlags.z<.6?2:5;float r=clamp(uLDir[i].w*.022,tx*1.3,.022)/size,s=0.;for(int k=0;k<5;k++){if(k>=taps)break;float a=(float(k)+nz)*2.3999632+nz*6.28,e=r*sqrt((float(k)+.5)/float(taps));s+=step(z,textureLod(tShadow,vec3(q.xy+e*vec2(cos(a),sin(a)),float(i)),0.).r);}return s/float(taps);}
 /* optical depth of hair between a point (u, in volume space) and a light (d, volume units per metre) */
-float hairTau(vec3 u,vec3 d,float nz){float s=0.,r0=.0014;for(int k=0;k<6;k++){float r1=r0*1.75+.0012;vec3 q=u+d*mix(r0,r1,nz);if(any(lessThan(q,vec3(0)))||any(greaterThan(q,vec3(1))))break;s+=textureLod(tVol,q,0.).r*(r1-r0);r0=r1;}return s*uDens;}
+float hairTau(vec3 u,vec3 d,float nz){int stN=uFlags.z<.3?2:uFlags.z<.6?3:6;float mul=stN==2?3.1:stN==3?2.35:1.75;float s=0.,r0=.0014;for(int k=0;k<6;k++){if(k>=stN)break;float r1=r0*mul+.0012;vec3 q=u+d*mix(r0,r1,nz);if(any(lessThan(q,vec3(0)))||any(greaterThan(q,vec3(1))))break;s+=textureLod(tVol,q,0.).r*(r1-r0);r0=r1;}return s*uDens;}
 int K;ivec2 base;
 vec3 pt(int k){return texelFetch(tPts,base+ivec2(k,0),0).xyz;} float crev(float t){int i=int(t+.5);return texelFetch(tPts,base+ivec2(clamp(i,0,K-1),0),0).w;}
 vec3 loc(float t){t=clamp(t,0.,float(K-1));int i=min(int(t),K-2);float f=t-float(i);return f<.002?pt(i):f>.998?pt(i+1):mix(pt(i),pt(i+1),f);}

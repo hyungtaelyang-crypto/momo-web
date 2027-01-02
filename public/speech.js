@@ -75,14 +75,14 @@ export const WEB_TTS_PRESETS={
 
 export function cleanForSpeech(text){
  return String(text||'')
-  .replace(/\[MOMO\]\s*((?:(?!\[MOMO\]|\[\/MOMO\])[\s\S])*?)\s*\[\/MOMO\]/gi,(_,inner)=>{
+  .replace(/(?:\[|【)\s*MOMO\s*(?:\]|】)\s*((?:(?!(?:\[|【)\s*\/?MOMO\s*(?:\]|】))[\s\S])*?)\s*(?:\[|【)\s*\/\s*MOMO\s*(?:\]|】)/gi,(_,inner)=>{
    const s=String(inner||'').replace(/```(?:json)?[\s\S]*?```/gi,' ');
    const a=s.indexOf('{'),b=s.lastIndexOf('}');
    const leftover=(a>=0&&b>a?(s.slice(0,a)+' '+s.slice(b+1)):s).trim();
    return leftover?(' '+leftover+' '):' ';
   })
-  .replace(/\[MOMO\]\s*\{[\s\S]*$/gi,' ')
-  .replace(/\[\/?MOMO\]/gi,' ')
+  .replace(/(?:\[|【)\s*MOMO\s*(?:\]|】)\s*\{[\s\S]*$/gi,' ')
+  .replace(/(?:\[|【)\s*\/?\s*MOMO\s*(?:\]|】)/gi,' ')
   .replace(/\[([^\]]+)\]\((?:https?:\/\/|www\.)[^)]+\)/gi,'$1')
   .replace(/https?:\/\/\S+/gi,' ')
   .replace(/\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Emoji_Modifier}/gu,' ')
@@ -215,26 +215,36 @@ export class WebVoice {
   }).then(r=>r.ok?r.blob():null).catch(()=>null);
  }
  speak(text,opts={}){
+  return this.speakSegments([{text,onPlay:opts?.onPlay||null}],opts);
+ }
+ speakSegments(segments,opts={}){
   const append=!!opts?.append;
-  const chunks=splitSpeechChunks(text,100);
-  if(!chunks.length||!this.enabled){
-   if(!append)this.stop();
-   return;
-  }
-  const joined=chunks.join(' ');
-  this.lastSpokenText=((append&&this.lastSpokenText?this.lastSpokenText+' ':'')+joined).slice(-360);
-  this.onStart();
   const preset=WEB_TTS_PRESETS[this.preset]||WEB_TTS_PRESETS.F2;
   const useNeural=this.neuralTts&&!this.systemVoice&&typeof fetch!=='undefined';
-  const items=chunks.map(chunk=>({
-   text:chunk,
-   preset,
-   useNeural,
-   prepared:null
-  }));
+  const items=[];
+  const allTexts=[];
+  for(const seg of (Array.isArray(segments)?segments:[])){
+   const chunks=splitSpeechChunks(seg?.text||'',100);
+   const onPlay=typeof seg?.onPlay==='function'?seg.onPlay:null;
+   if(chunks.length){
+    allTexts.push(...chunks);
+    chunks.forEach((chunk,idx)=>{
+     items.push({text:chunk,preset,useNeural,prepared:null,onPlay:idx===0?onPlay:null});
+    });
+   }else if(onPlay){
+    items.push({text:'',preset,useNeural:false,prepared:null,onPlay});
+   }
+  }
+  if(!items.length||!this.enabled){
+   if(!append)this.stop();
+   return false;
+  }
+  const joined=allTexts.join(' ');
+  if(joined)this.lastSpokenText=((append&&this.lastSpokenText?this.lastSpokenText+' ':'')+joined).slice(-360);
+  this.onStart();
   if(!append){
    this.stop();
-   this.lastSpokenText=joined.slice(-360);
+   if(joined)this.lastSpokenText=joined.slice(-360);
    this.queue=items;
    this._prefetchAhead();
    this._pump(this.token);
@@ -243,12 +253,16 @@ export class WebVoice {
    this._prefetchAhead();
    if(!this.current&&!this.player&&!this.utterance)this._pump(this.token);
   }
+  return true;
  }
  _prefetchAhead(){
-  // Keep at most 2 upcoming chunks prefetched so long replies play smoothly without flooding TTS requests
-  for(let i=0;i<Math.min(2,this.queue.length);i++){
+  // Keep at most 2 upcoming spoken chunks prefetched so long replies play smoothly without flooding TTS requests
+  let prefetched=0;
+  for(let i=0;i<this.queue.length&&prefetched<2;i++){
    const it=this.queue[i];
-   if(it&&it.useNeural&&!it.prepared)it.prepared=this._prefetchNeural(it.text,it.preset);
+   if(!it||!it.text)continue;
+   if(it.useNeural&&!it.prepared)it.prepared=this._prefetchNeural(it.text,it.preset);
+   prefetched++;
   }
  }
  async _pump(tag){
@@ -265,6 +279,17 @@ export class WebVoice {
    return;
   }
   this._prefetchAhead();
+  let firedCue=false;
+  const fireCue=()=>{
+   if(firedCue||tag!==this.token)return;
+   firedCue=true;
+   if(item.onPlay){try{item.onPlay()}catch{}}
+  };
+  if(!item.text){
+   fireCue();
+   this._pump(tag);
+   return;
+  }
   const {text,preset}=item;
   const prepared=item.prepared||(item.useNeural?this._prefetchNeural(text,preset):null);
   const rate=Math.max(.75,Math.min(1.35,(preset.rate||1)*this.rateScale));
@@ -286,6 +311,7 @@ export class WebVoice {
     try{
      await audio.play();
      if(tag!==this.token)return;
+     fireCue();
      c.track=audio;
      c.waiting=false;
      c.anchor=performance.now();
@@ -300,6 +326,7 @@ export class WebVoice {
 
   // Fallback: Browser Web Speech API (prioritizing Google 한국의 / Natural online voices, never Heami first)
   if(!this.synth){
+   fireCue();
    this._pump(tag);
    return;
   }
@@ -309,16 +336,17 @@ export class WebVoice {
   u.rate=Math.max(.65,Math.min(1.6,rate));
   u.pitch=Math.max(.65,Math.min(1.45,(preset.pitch||1)+this.pitchOffset));
   if(voice)u.voice=voice;
-  u.onstart=()=>{if(tag===this.token){c.anchor=performance.now();c.waiting=false}};
+  u.onstart=()=>{if(tag===this.token){fireCue();c.anchor=performance.now();c.waiting=false}};
   u.onboundary=e=>{
    if(tag!==this.token)return;
+   fireCue();
    if(e.charIndex>0&&e.elapsedTime>0)c.step=Math.min(250,Math.max(85,e.elapsedTime*1000/e.charIndex));
    c.index=e.charIndex;c.anchor=performance.now();c.waiting=false;
   };
   const advance=()=>{if(tag===this.token&&this.current===c)this._pump(tag)};
   u.onend=advance;
-  u.onerror=advance;
-  try{this.synth.speak(u)}catch{advance()}
+  u.onerror=()=>{fireCue();advance()};
+  try{this.synth.speak(u)}catch{fireCue();advance()}
  }
  at(now){
   const c=this.current;if(!c)return null;

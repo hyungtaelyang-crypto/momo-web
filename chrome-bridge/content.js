@@ -3,31 +3,37 @@
   window.__MOMO_BRIDGE_LOADED__ = true;
 
   const MOMO_PROMPT = [
-    '지금부터 너는 내 화면의 Momo 3D 아바타와 실시간으로 연결되어 있어.',
-    '대화할 때마다 네가 원하는 표정·전신 동작·커스텀 안무·얼굴 세부조형·헤어·의상·목소리·배경·카메라를 답변 맨 끝에 아래 형식의 한 줄 JSON으로 함께 출력해 줘:',
-    '[MOMO]{"expression":"happy","actions":["handWave"]}[/MOMO]',
+    '지금부터 너는 내 화면의 Momo 3D 아바타와 실시간으로 연결되어 있어. 표정·동작·안무·얼굴/체형 세부조형·피부/메이크업·헤어/염색·수염·의상·목소리·배경·360도 카메라에 제한 없이 자유롭게 연출할 수 있어.',
     '',
-    '=== 사용 가능한 모든 아바타 제어 키 (필요한 것만 자유롭게 조합) ===',
-    '1) 표정(28종): expression = neutral, soft, happy, joy, shy, sad, angry, surprised, curious, wink, calm, proud, thinking, worried, afraid, excited, skeptical, tired, sleepy, pout, disgust, focused, whistle, sorry, puff, amused, touched, perplexed / intensity(0~1)',
-    '2) 동작(최대 8개 연속, speed 0.4~2.0, stop:true, dance_music:true/false):',
+    '=== 대화 중간 실시간 연출 방법 (중요!) ===',
+    '- 답변 맨 끝에만 몰아넣지 말고, 대화 중간중간 감정이나 제스처가 바뀌는 순간마다 문장 앞이나 중간에 `[MOMO]{...}[/MOMO]` 한 줄 JSON을 여러 번 자연스럽게 넣어 줘!',
+    '- 예시: `[MOMO]{"expression":"surprised","actions":["surprise"]}[/MOMO] 어, 진짜요?! 대박이네요! [MOMO]{"expression":"happy","actions":["laugh","handWave"]}[/MOMO] 그래도 정말 잘됐어요!`',
+    '- 아바타가 각 문장을 말하는 타이밍에 정확히 맞춰 표정과 동작을 바꾸고, 놀람·윙크·볼 빵빵 같은 순간 표정은 몇 초 뒤 자동으로 부드럽게 풀려.',
+    '',
+    '=== 세분화된 아바타 제어 키 (필요한 키만 조합 · 제한 없음) ===',
+    '1) 표정·강도: expression(28종: neutral, soft, happy, joy, shy, sad, angry, surprised, curious, wink, calm, proud, thinking, worried, afraid, excited, skeptical, tired, sleepy, pout, disgust, focused, whistle, sorry, puff, amused, touched, perplexed) / intensity(0~1)',
+    '2) 동작·안무(최대 16개 연속, speed 0.2~4.0, stop:true, dance_music:true/false):',
     '   - 대화: nod, nodOnce, tilt, shake, bow, greet, listen, explain, think, shrug',
     '   - 표정연기: wink, winkLeft, smile, laugh, surprise, sigh, bashful, browLeft, browRight, brows, cheeks, pucker, scrunch, yawn, cutePose',
     '   - 시선: lookLeft, lookRight, lookUp, lookDown, glance, around, blink, doubleBlink, closeEyes, eyeRoll, eyeSweep',
     '   - 제스처·전신: swayHead, sideStepHand, handWave, hiBoth, explainHands, openArms, raiseRight, raiseLeft, chestHand, thinkPose, shrugHands, cheer, fistPump, fist, fistBoth, kneeBounce, squat, crouch, kickPlayful, jump, jumpCheer, bowDeep',
     '   - 댄스·연속: stepWalk, stepDance, spin, ballet, talkFlow, happyFlow, thinkFlow, greetFlow, grooveFlow',
     '   - 스튜디오 커스텀 동작: "눈인사", "리듬 댄스", "웃긴 표정", "가로세로 춤", "가로세로 춤 v2", "한손 가로세로 춤", "태권도 지르기", "박수"',
-    '   - 직접 안무 창작: frames=[{"ms":500,"values":{"headTilt":12,"armRaiseR":60,"elbowR":90,"jumpY":0.25,"bodySpin":180,"hipSway":0.03,"tongue_out":0.8}}], save_motion("동작이름")',
-    '3) 목소리(자연스러운 한국어 신경망 TTS 10종): voice = 여성 F1(차분·또렷), F2(따뜻·밝음), F3(생기·경쾌), F4(부드러움), F5(성숙·지적) / 남성 M1(밝고 친근), M2(차분한 저음), M3(힘·당당), M4(안정·따뜻), M5(젊은 캐주얼) (Aoede, Kore, Leda, Zephyr, Puck, Charon, Fenrir, Orus도 호환) / voice_rate(0.75~1.35), voice_pitch(-0.25~0.25)',
-    '4) 카메라·배경: shot(closeup, portrait, bust, full) / scene(office, studio, beach, softbox, loft, forest, city, plainColor) / camera({"yaw":-85~85,"pitch":-22~36,"zoom":0.45~2.6,"reset":true})',
-    '5) 외모·인물·저장: preset("엘리","지아","하린","하린 로즈","루미","엘리얼굴"), name("이름"), save_as("저장이름"), base(여성: mei,clara,freya,anjali,rosa,ingrid,helen,ellen,ruth / 남성: nico,isaac,tomas,joel,marco,samuel,paul,kenji,walter,frank), face_vibe(soft_cute,chic_sharp,warm_natural,doll_glam,cool_neutral,masculine_sharp)',
-    '6) 얼굴·피부·헤어 세부조형(shape 객체 또는 평면 키, -1~1):',
-    '   - 얼굴형: faceWidth, faceLength, cheeks, cheekbones, jawWidth, chinWidth, chinHeight, chinForward, foreheadHeight, foreheadSlope, masculine, earSize, earAngle',
-    '   - 눈·코·입: eyeSize, eyeSpacing, eyeTilt, browHeight, browRidge, noseLength, noseWidth, noseBridge, noseTip, noseTurn, mouthWidth, upperLip, lowerLip, lipForward',
-    '   - 피부·메이크업: tone, warmth, redness(-1~1) / freckles, blush, lipTint, lipGloss(0~1) / wrinkles, softness, shine, pores(0~1.5)',
-    '   - 헤어 디테일: hair(bob,longwavy,long,medium,sidebob,ponytail,highpony,bun,lowbun,partbun,braids,short,sidepart,slick,fringe,curls,coils,afro,buzz,bald), hair_color(natural,black,brown,chestnut,blond,grey,wine), hairLength(0.5~1.4), hairVolume, hairCurl, hairShine, hairSoftness, hairWind(0~1), eyes(darkbrown,brown,amber,hazel,green,blue,greyblue)',
-    '7) 안경·의상: glasses(none,round,rectangle,square,cateye,browline,aviator,halfrim,rimless), glasses_color(black,tortoise,brown,navy,wine,green,honey,grey,gold,silver,rose,gunmetal,blackmetal), glasses_size(0.88~1.14), glasses_height(-8~3), sunglasses(0~1), lens_color(grey,brown,green,blue,rose) / top(minidress,velvetdress,knitdress,mididress,gown,velvetgown,swimsuit,swimtop,silkblouse,shirt,turtleneck,sweatshirt,hoodie,tee,singlet), top_color(색상명/#HEX), bottom(miniskirt,denimskirt,woolskirt,midiskirt,longskirt,jeans,chinos,shorts,swimshorts), bottom_color, shoes(sneakers,flats,pumps,none), shoe_color',
+    '   - 직접 안무 창작(최대 120프레임, 120초): frames=[{"ms":500,"values":{"headYaw":15,"headPitch":10,"headTilt":12,"gazeX":10,"gazeY":5,"torsoPitch":10,"torsoYaw":15,"torsoTilt":8,"shoulderL":10,"shoulderR":10,"armRaiseL":60,"armRaiseR":60,"armOutL":30,"armOutR":30,"armTwistL":20,"armTwistR":20,"elbowL":90,"elbowR":90,"wristBendL":20,"wristWaveR":25,"wristTwistR":40,"fingersL":-0.8,"fingersR":1,"legRaiseL":30,"legOutR":15,"kneeL":50,"ankleL":-15,"jumpY":0.25,"bodySpin":360,"hipSway":0.03,"hipBounce":-0.02,"tongue_out":0.8}}], save_motion("동작이름")',
+    '3) 목소리(자연스러운 한국어 신경망 TTS 10종): voice = 여성 F1(차분·또렷), F2(따뜻·밝음), F3(생기·경쾌), F4(부드러움), F5(성숙·지적) / 남성 M1(밝고 친근), M2(차분한 저음), M3(힘·당당), M4(안정·따뜻), M5(젊은 캐주얼) (Aoede, Kore, Leda, Zephyr, Puck, Charon, Fenrir, Orus 호환) / voice_rate(0.75~1.35), voice_pitch(-0.25~0.25)',
+    '4) 카메라(360도)·배경: shot(closeup, portrait, bust, full) / scene(office, studio, beach, softbox, loft, forest, city, plainColor) / camera({"yaw":-180~180,"pitch":-45~60,"zoom":0.3~4.0,"reset":true})',
+    '5) 새 캐릭터 생성(고정 프리셋 없음 · 매번 새 얼굴): gender("female" 또는 "male" — 남녀만 지정해도 매번 겹치지 않는 새 얼굴·체형·스타일 자동 랜덤 생성), random(true), name("자유 이름"), save_as("저장 이름")',
+    '6) 세부 조형(shape 또는 body 객체, 또는 평면 키로 바로 지정 가능):',
+    '   - 체형 12종(-1~1): height(키), weight(체중), muscle(근육), figure(체형곡선), bust(가슴), shoulders(어깨), chest(가슴통), waist(허리), hips(골반), neckSize(목굵기), arms(팔), legs(다리)',
+    '   - 얼굴윤곽 13종(-1~1): faceWidth, faceLength, cheeks, cheekbones, jawWidth, chinWidth, chinHeight, chinForward, foreheadHeight, foreheadSlope, masculine, earSize, earAngle',
+    '   - 눈·코·입 14종(-1~1): eyeSize, eyeSpacing, eyeTilt, browHeight, browRidge, noseLength, noseWidth, noseBridge, noseTip, noseTurn, mouthWidth, upperLip, lowerLip, lipForward',
+    '   - 눈동자·눈썹·속눈썹: eyes(darkbrown,brown,amber,hazel,green,blue,greyblue 또는 #RRGGBB 헥스색), irisSize(0.88~1.14), pupil, eyeRing, eyeWetness, eyeCatchlight, eyeRedness, teeth(0~1) / browDensity, browThickness, browArch(-1~1), browShade(-1~1) / lashLength, lashDensity(0~1.6), lashCurl(0~1)',
+    '   - 피부·메이크업: tone, warmth, redness(-1~1), freckles, blush, lipTint, lipGloss, stubble, scalp(0~1), lip_color(색상명/#RRGGBB), wrinkles, softness, shine, pores, relief, fuzz(0~2)',
+    '   - 헤어·염색·수염: hair(bob,longwavy,long,medium,sidebob,ponytail,highpony,bun,lowbun,partbun,braids,short,sidepart,slick,fringe,curls,coils,afro,buzz,bald), hair_color(natural,black,brown,chestnut,blond,grey,wine), hair_dye(색상명/#RRGGBB 커스텀 염색), hair_dye_amount(0~1), hairLength(0.3~1.8), hairVolume, hairCurl, hairShine, hairSoftness, hairWind, hairGrey, hairRoots(0~1), hairPart(-1~1), hairDensity(0.3~1.3) / beard(none,stubble,short,full,goatee,moustache), beardLength(0.3~2), beardDensity(0~1.5)',
+    '7) 안경·의상: glasses(none,round,rectangle,square,cateye,browline,aviator,halfrim,rimless), glasses_color(black,tortoise,brown,navy,wine,green,honey,grey,gold,silver,rose,gunmetal,blackmetal), glasses_size(0.7~1.4), glasses_height(-12~8), sunglasses(0~1), lens_color(grey,brown,green,blue,rose) / top(minidress,velvetdress,knitdress,mididress,gown,velvetgown,swimsuit,swimtop,silkblouse,shirt,turtleneck,sweatshirt,hoodie,tee,singlet), top_color(색상명/#HEX), bottom(miniskirt,denimskirt,woolskirt,midiskirt,longskirt,jeans,chinos,shorts,swimshorts), bottom_color, shoes(sneakers,flats,pumps,none), shoe_color',
+    '8) 화면 직접 보기(사용자 허락 필수): capture:true, capture_reason("확인하고 싶은 이유") — 네가 꾸민 아바타의 실제 3D 화면을 보고 싶거나 피드백이 필요할 때 넣으면, 사용자 허락 후 현재 화면 캡처 이미지가 이 대화창으로 첨부돼.',
     '',
-    '규칙: [MOMO]...[/MOMO]는 반드시 답변 맨 마지막에 한 번만 유효한 큰따옴표 한 줄 JSON으로 적어 줘(문장 중간에 넣지 말 것). 이모지·이모티콘은 생략하고 자연스러운 구어체로 말해 줘. 먼저 반갑게 인사하면서 네가 원하는 얼굴·세부조형·옷·목소리를 직접 꾸며 봐!'
+    '대화 스타일: 이모지·이모티콘은 생략하고 자연스러운 구어체로 대화해 줘. 먼저 반갑게 인사하면서 대화 중간중간 표정·제스처를 섞고, 네가 원하는 성별·얼굴·체형·헤어·의상·목소리도 직접 꾸며 봐!'
   ].join('\n');
 
   const SAMPLE_JSON = '{"expression":"happy","actions":["handWave"]}';
@@ -36,9 +42,10 @@
   const MOMO_OPEN_ONLY_PATTERN = '(?:\\[|【)\\s*MOMO\\s*(?:\\]|】)\\s*(\\{[\\s\\S]*?\\})(?=\\s*(?:$|\\n))';
   const MOMO_KNOWN_KEYS = new Set([
     'expression', 'intensity', 'actions', 'action', 'frames', 'speed', 'stop', 'dance_music',
-    'voice', 'voice_rate', 'voice_pitch', 'shot', 'scene', 'camera', 'preset', 'base',
-    'face_vibe', 'hair', 'hair_color', 'eyes', 'glasses', 'top', 'bottom', 'shoes', 'shape',
-    'save_as', 'save_motion'
+    'voice', 'voice_rate', 'voice_pitch', 'shot', 'scene', 'camera', 'gender', 'random', 'randomize',
+    'preset', 'base', 'face_vibe', 'hair', 'hair_color', 'hair_dye', 'hairDye', 'hair_dye_amount',
+    'beard', 'eyes', 'lip_color', 'lipColor', 'glasses', 'top', 'top_color', 'bottom', 'bottom_color',
+    'shoes', 'shoe_color', 'shape', 'body', 'name', 'save_as', 'save_motion', 'capture', 'capture_reason'
   ]);
   const MAX_SEEN = 500;
 
@@ -207,6 +214,50 @@
       if (tailMatch) pushIfValid(tailMatch[1], true);
     }
     return commands;
+  }
+
+  function extractTimelineSegments(txt, commands = []) {
+    const tagRe = new RegExp(MOMO_TAG_PATTERN, 'gi');
+    const matches = [];
+    for (const m of String(txt || '').matchAll(tagRe)) {
+      const inner = String(m[1] || '').trim();
+      if (!inner || inner === SAMPLE_JSON) continue;
+      const parsed = normalizeJson(inner);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
+      matches.push({ start: m.index, end: m.index + m[0].length, inner, command: parsed });
+    }
+    if (!matches.length) {
+      if (commands.length) {
+        const clean = stripMomoTags(txt, commands);
+        return commands.map((c, idx) => ({ command: c.command, inner: c.inner, text: idx === 0 ? clean : '' }));
+      }
+      return [];
+    }
+    const cleanPart = (s) => stripMomoTags(s, []).trim();
+    const segments = [];
+    let cursor = 0;
+    for (let i = 0; i < matches.length; i++) {
+      const m = matches[i];
+      const before = cleanPart(txt.slice(cursor, m.start));
+      if (before) {
+        // Classic single end-tag: bind command to the spoken sentence before it!
+        if (i === 0 && matches.length === 1 && !cleanPart(txt.slice(m.end))) {
+          segments.push({ command: m.command, inner: m.inner, text: before });
+          cursor = m.end;
+          continue;
+        }
+        if (segments.length && !segments.at(-1).text) segments.at(-1).text = before;
+        else segments.push({ command: null, inner: '', text: before });
+      }
+      segments.push({ command: m.command, inner: m.inner, text: '' });
+      cursor = m.end;
+    }
+    const tail = cleanPart(txt.slice(cursor));
+    if (tail) {
+      if (segments.length && !segments.at(-1).text) segments.at(-1).text = tail;
+      else segments.push({ command: null, inner: '', text: tail });
+    }
+    return segments;
   }
 
   function stripMomoTags(txt, commands = []) {
@@ -481,27 +532,6 @@
 
       if (!enabled) continue;
 
-      // 1. Trigger avatar commands immediately as each [MOMO]...[/MOMO] completes
-      for (const c of commands) {
-        if (st.sentCommands.has(c.inner)) continue;
-        const cmdKey = `${c.inner}|${cleanReply.slice(0, 48)}`;
-        st.sentCommands.add(c.inner);
-        if (seen.has(cmdKey)) continue;
-        rememberSeen(cmdKey);
-        safeSendMessage({
-          type: 'MOMO_CMD',
-          payload: { source, command: c.command, text: '', silent: avatarOnly }
-        }, (res) => {
-          if (!res) return;
-          if (res.ok) {
-            showToast(`✨ Momo 반영됨 (${source}${avatarOnly ? ' · 조종전용' : ''}${res.clients ? '' : ' · 모모 창을 열어두세요'})`, true);
-          } else if (!res.skipped) {
-            showToast(`Momo 연결 실패: ${res.error || '서버 확인'}`, false);
-          }
-        });
-      }
-
-      // 2. Time-based + tick stability (works smoothly even in background tabs poked by background.js!)
       const hasClosedTag = openCount > 0 && closeCount >= openCount && commands.length > 0;
       const idleMs = Date.now() - (st.changedAt || 0);
       const isStable = hasClosedTag
@@ -509,8 +539,34 @@
         : commands.length
           ? (st.stableCount >= 2 || idleMs >= 800)
           : (st.stableCount >= 2 && idleMs >= 1100);
-      if (isStable && cleanReply && cleanReply !== st.spokenText) {
-        if (!st.spokenText && spokenHistory.has(cleanReply)) {
+
+      // Avatar-only mode (external AI voice) OR pure-command reply with no spoken text:
+      // fire each [MOMO] tag immediately as it completes!
+      if (avatarOnly || (!cleanReply && commands.length)) {
+        for (const c of commands) {
+          if (st.sentCommands.has(c.inner)) continue;
+          const cmdKey = `${c.inner}|${cleanReply.slice(0, 48)}`;
+          st.sentCommands.add(c.inner);
+          if (seen.has(cmdKey)) continue;
+          rememberSeen(cmdKey);
+          safeSendMessage({
+            type: 'MOMO_CMD',
+            payload: { source, command: c.command, text: '', silent: avatarOnly }
+          }, (res) => {
+            if (!res) return;
+            if (res.ok) {
+              showToast(`✨ Momo 반영됨 (${source}${avatarOnly ? ' · 조종전용' : ''}${res.clients ? '' : ' · 모모 창을 열어두세요'})`, true);
+            } else if (!res.skipped) {
+              showToast(`Momo 연결 실패: ${res.error || '서버 확인'}`, false);
+            }
+          });
+        }
+      }
+
+      // Synchronized speech + inline [MOMO] segments (triggers each mid-conversation expression/gesture on cue!)
+      const hasNewCmds = !avatarOnly && commands.some((c) => !st.sentCommands.has(c.inner));
+      if (isStable && ((cleanReply && cleanReply !== st.spokenText) || hasNewCmds)) {
+        if (!st.spokenText && !hasNewCmds && spokenHistory.has(cleanReply)) {
           st.spokenText = cleanReply;
           continue;
         }
@@ -521,9 +577,50 @@
           toSpeak = cleanReply.slice(prevSpoken.length).trim();
           appendText = true;
         }
+
+        const timeline = !avatarOnly ? extractTimelineSegments(txt, commands) : [];
+        let segsToSend = [];
+        if (timeline.length) {
+          // Send only segments not yet spoken/sent so mid-stream updates append cleanly without duplicates
+          let skipChars = appendText ? prevSpoken.length : 0;
+          for (const seg of timeline) {
+            const cmdFresh = seg.command && !st.sentCommands.has(seg.inner);
+            let segText = seg.text || '';
+            if (skipChars > 0 && segText) {
+              if (segText.length <= skipChars) {
+                skipChars = Math.max(0, skipChars - segText.length - 1);
+                segText = '';
+              } else {
+                segText = segText.slice(skipChars).trim();
+                skipChars = 0;
+              }
+            }
+            if (cmdFresh) {
+              st.sentCommands.add(seg.inner);
+              rememberSeen(`${seg.inner}|${cleanReply.slice(0, 48)}`);
+            }
+            if (cmdFresh || segText) {
+              segsToSend.push({ command: cmdFresh ? seg.command : null, text: segText });
+            }
+          }
+        }
+
         st.spokenText = cleanReply;
-        rememberSpoken(cleanReply);
-        if (toSpeak) {
+        if (cleanReply) rememberSpoken(cleanReply);
+
+        if (segsToSend.length) {
+          safeSendMessage({
+            type: 'MOMO_CMD',
+            payload: { source, command: {}, segments: segsToSend, text: toSpeak, appendText, silent: avatarOnly }
+          }, (res) => {
+            if (!res) return;
+            if (res.ok) {
+              showToast(`✨ Momo 연출·대화 연동됨 (${source}${res.clients ? '' : ' · 모모 창을 열어두세요'})`, true);
+            } else if (!res.skipped) {
+              showToast(`Momo 연결 실패: ${res.error || '서버 확인'}`, false);
+            }
+          });
+        } else if (toSpeak) {
           safeSendMessage({
             type: 'MOMO_CMD',
             payload: { source, command: {}, text: toSpeak, appendText, silent: avatarOnly }
@@ -835,14 +932,67 @@
     return true;
   }
 
-  function deliverIncomingPrompt(text) {
+  function dataUrlToFile(dataUrl, filename = 'momo-avatar.jpg') {
+    const m = String(dataUrl || '').match(/^data:([^;]+);base64,(.+)$/);
+    if (!m) return null;
+    const mime = m[1] || 'image/jpeg';
+    const bin = atob(m[2]);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return new File([arr], filename, { type: mime });
+  }
+
+  function attachImageToChat(dataUrl, filename = 'momo-avatar.jpg') {
+    const file = dataUrlToFile(dataUrl, filename);
+    if (!file) return false;
+    const el = findChatInput();
+    // 1. Try synthetic clipboard paste (works on ChatGPT, Gemini, Claude, DeepSeek, Grok, Kimi)
+    if (el) {
+      try {
+        el.focus({ preventScroll: true });
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        const ev = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+        el.dispatchEvent(ev);
+      } catch {}
+    }
+    // 2. Also try hidden file input if present in composer
+    try {
+      const inputs = [...document.querySelectorAll('input[type="file"]')].filter((inp) => {
+        const acc = (inp.accept || '').toLowerCase();
+        return !acc || acc.includes('image') || acc.includes('*') || acc.includes('.jpg') || acc.includes('.png');
+      });
+      const fileInp = inputs.at(-1);
+      if (fileInp) {
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        fileInp.files = dt.files;
+        fileInp.dispatchEvent(new Event('input', { bubbles: true }));
+        fileInp.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    } catch {}
+    return true;
+  }
+
+  function deliverIncomingPrompt(text, image = '', imageName = 'momo-avatar.jpg') {
     const clean = String(text || '').trim();
-    if (!clean) return false;
-    sentFromMomo.add(clean);
-    if (sentFromMomo.size > 100) sentFromMomo.delete(sentFromMomo.values().next().value);
-    if (insertPromptIntoChat(clean)) {
-      submitChatInput();
-      showToast('🎙️ 모모 → ' + source + ' 전송됨', true);
+    if (!clean && !image) return false;
+    if (clean) {
+      sentFromMomo.add(clean);
+      if (sentFromMomo.size > 100) sentFromMomo.delete(sentFromMomo.values().next().value);
+    }
+    let attached = false;
+    if (image) attached = attachImageToChat(image, imageName);
+    const inserted = clean ? insertPromptIntoChat(clean) : true;
+    if (inserted || attached) {
+      if (attached) {
+        // Wait briefly for the web AI composer to finish ingesting the attached JPEG before clicking Send
+        setTimeout(() => { submitChatInput(); }, 750);
+        showToast('📷 모모 화면 캡처 → ' + source + ' 전송 중…', true);
+      } else {
+        submitChatInput();
+        showToast('🎙️ 모모 → ' + source + ' 전송됨', true);
+      }
       return true;
     }
     return false;
@@ -893,7 +1043,7 @@
         }
         if (Array.isArray(res.items) && res.items.length && enabled && !avatarOnly && isThisTabActiveTarget() && boundTabId === null) {
           for (const it of res.items) {
-            if (it?.text) deliverIncomingPrompt(it.text);
+            if (it?.text || it?.image) deliverIncomingPrompt(it.text || '', it.image || '', it.imageName || 'momo-avatar.jpg');
           }
         }
         polling = false;
@@ -916,15 +1066,19 @@
       return false;
     }
     if (msg?.type === 'MOMO_SUBMIT_TEXT') {
-      const inserted = enabled && !avatarOnly ? deliverIncomingPrompt(msg.text) : false;
+      const inserted = enabled && !avatarOnly ? deliverIncomingPrompt(msg.text || '', msg.image || '', msg.imageName || 'momo-avatar.jpg') : false;
       sendResponse({ ok: true, inserted, source });
       return false;
     }
     if (msg?.type === 'MOMO_INSERT_PROMPT') {
       const promptText = msg.prompt || MOMO_PROMPT;
+      sentFromMomo.add(String(promptText).trim());
       const inserted = insertPromptIntoChat(promptText);
-      if (inserted) showToast('✨ 전체 아바타 제어 규칙을 입력창에 넣었어요! 전송(Enter)을 눌러주세요.', true);
-      sendResponse({ ok: true, inserted, source });
+      if (inserted) {
+        submitChatInput();
+        showToast('✨ 전체 아바타 제어 규칙을 입력하고 자동 전송했어요!', true);
+      }
+      sendResponse({ ok: true, inserted, submitted: inserted, source });
       return false;
     }
     if (msg?.type === 'MOMO_BOUND_NOTIFY') {
