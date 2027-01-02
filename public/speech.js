@@ -144,6 +144,11 @@ export class WebVoice {
   this.utterance=null;
   this.player=null;
   this.src=null;
+  this.audioCtx=null;
+  this.analyser=null;
+  this.timeData=null;
+  this.freqData=null;
+  this.liveState=createLiveState();
   this.queue=[];
   this.lastSpokenText='';
   this.lastEndedAt=0;
@@ -211,6 +216,7 @@ export class WebVoice {
   if(this.player){try{this.player.pause()}catch{};this.player=null}
   if(this.src){try{URL.revokeObjectURL(this.src)}catch{};this.src=null}
   if(this.utterance){try{this.synth?.cancel()}catch{};this.utterance=null}
+  this.liveState=createLiveState();
   this.current=null;
   this.queue=[];
   if(wasActive)this.lastEndedAt=performance.now();
@@ -311,22 +317,58 @@ export class WebVoice {
    if(blob&&blob.size>256){
     const url=this.src=URL.createObjectURL(blob);
     const audio=this.player=new Audio(url);
+    audio.crossOrigin='anonymous';
     const synthRate=Math.min(1.25,Math.max(.8,rate));
     const pitchScale=Math.min(1.22,Math.max(.82,1+this.pitchOffset));
     audio.preservesPitch=Math.abs(this.pitchOffset)<.01;
     audio.playbackRate=Math.min(1.4,Math.max(.75,pitchScale*(rate/synthRate)));
-    const finish=()=>{if(tag===this.token&&this.current===c)this._pump(tag)};
+    // Route TTS audio through Web Audio AnalyserNode so lip-sync strictly tracks real audible sound!
+    let hasAnalyser=false;
+    try{
+     const AC=typeof window!=='undefined'&&(window.AudioContext||window.webkitAudioContext);
+     if(AC){
+      if(!this.audioCtx||this.audioCtx.state==='closed'){
+       this.audioCtx=new AC();
+       this.analyser=this.audioCtx.createAnalyser();
+       this.analyser.fftSize=1024;
+       this.analyser.minDecibels=-85;
+       this.analyser.maxDecibels=-18;
+       this.analyser.smoothingTimeConstant=.38;
+       this.analyser.connect(this.audioCtx.destination);
+       this.timeData=new Uint8Array(this.analyser.fftSize);
+       this.freqData=new Uint8Array(this.analyser.frequencyBinCount);
+      }
+      if(this.audioCtx.state==='suspended')await this.audioCtx.resume().catch(()=>{});
+      const srcNode=this.audioCtx.createMediaElementSource(audio);
+      srcNode.connect(this.analyser);
+      c.srcNode=srcNode;
+      hasAnalyser=true;
+     }
+    }catch{}
+    const cleanupNode=()=>{try{c.srcNode?.disconnect()}catch{};c.srcNode=null};
+    const finish=()=>{cleanupNode();if(tag===this.token&&this.current===c)this._pump(tag)};
     audio.onended=finish;
     audio.onerror=finish;
-    try{
-     await audio.play();
-     if(tag!==this.token)return;
+    audio.onplaying=()=>{
+     if(tag!==this.token||this.current!==c)return;
      fireCue();
-     c.track=audio;
      c.waiting=false;
      c.anchor=performance.now();
+    };
+    try{
+     this.liveState=createLiveState();
+     await audio.play();
+     if(tag!==this.token){cleanupNode();return}
+     c.track=audio;
+     c.hasAnalyser=hasAnalyser;
+     if(!audio.paused&&audio.readyState>=2){
+      fireCue();
+      c.waiting=false;
+      c.anchor=performance.now();
+     }
      return;
     }catch{
+     cleanupNode();
      if(tag!==this.token)return;
      try{audio.pause()}catch{}
      this.player=null;
@@ -347,7 +389,7 @@ export class WebVoice {
   u.rate=Math.max(.65,Math.min(1.6,rate));
   u.pitch=Math.max(.65,Math.min(1.45,(preset.pitch||1)+this.pitchOffset));
   if(voice)u.voice=voice;
-  u.onstart=()=>{if(tag===this.token){fireCue();c.anchor=performance.now();c.waiting=false}};
+  u.onstart=()=>{if(tag===this.token){fireCue();c.startedAt=performance.now();c.anchor=performance.now()+150;c.waiting=false}};
   u.onboundary=e=>{
    if(tag!==this.token)return;
    fireCue();
@@ -359,15 +401,28 @@ export class WebVoice {
   u.onerror=()=>{fireCue();advance()};
   try{this.synth.speak(u)}catch{fireCue();advance()}
  }
- at(now){
+ at(now,dt=1/60){
   const c=this.current;if(!c)return null;
-  if(c.waiting){
-   if(c.track)return null;
-   if(now-c.anchor<4500)return null;
+  // Strictly NEVER move the mouth while audio is still fetching/buffering!
+  if(c.waiting)return null;
+  if(c.track){
+   if(c.track.paused||c.track.ended||c.track.currentTime<=.015)return null;
+   // Primary path: real-time Web Audio waveform analysis of actual TTS speaker output (zero early lip movement!)
+   if(c.hasAnalyser&&this.analyser&&this.audioCtx){
+    this.analyser.getByteTimeDomainData(this.timeData);
+    this.analyser.getByteFrequencyData(this.freqData);
+    this.liveState=analyzeSpeechFrame(this.timeData,this.freqData,this.audioCtx.sampleRate,this.liveState,dt,1.05);
+    const s=this.liveState;
+    if(!s.speaking)return null;
+    return {open:s.open,round:s.round,wide:s.wide,seal:s.seal,speaking:true,emphasis:s.emphasis,level:s.level};
+   }
   }
+  // Browser SpeechSynthesis fallback: wait past OS synth audio pipeline lead latency
+  if(now<c.anchor)return null;
   let pos=c.index+(now-c.anchor)/c.step;
   if(c.track&&c.track.duration&&Number.isFinite(c.track.duration)){
-   pos=c.text.length*(c.track.currentTime/c.track.duration);
+   const adj=Math.max(0,c.track.currentTime-.08);
+   pos=c.text.length*(adj/c.track.duration);
   }
   if(pos>=c.text.length){
    if(!this.player&&!this.utterance){this.current=null;return null}

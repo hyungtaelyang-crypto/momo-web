@@ -181,7 +181,9 @@ export const AI_TOOL_DECLARATIONS=[
     shoes:{type:'STRING',description:'Shoes: sneakers, flats, pumps, none'},
     shoe_color:{type:'STRING',description:'Shoe color name or #RRGGBB hex'},
     voice:{type:'STRING',description:'Voice: F1..F5 (5 natural female voices), M1..M5 (5 natural male voices), or Aoede, Kore, Leda, Zephyr, Puck, Charon, Fenrir, Orus'},
-    save_as:{type:'STRING',description:'Optional name to save this look'},
+    default_expression:{type:'STRING',description:'Character permanent resting impression (saved with the character): soft (gentle smile), happy (warm bright smile), calm, amused, proud, shy, curious, focused, neutral'},
+    save_as:{type:'STRING',description:'Optional name to save this character locally in Saved Characters'},
+    publish:{type:'BOOLEAN',description:'Set true ONLY when the user asks to publish this avatar appearance as a Public Preset shared with other users.'},
     capture:{type:'BOOLEAN',description:'Set true to ask user permission to capture and show you a screenshot after styling your avatar.'},
     capture_reason:{type:'STRING',description:'Short Korean reason for the permission prompt.'}
    }
@@ -305,10 +307,29 @@ export function translateToolCall(name,args,state){
     if(pr.voice)rndVoice=pr.voice;
     notes.push('프리셋: '+pr.label.split(' · ')[0]);
    }else{
-    const found=(state?.looks||[]).find(l=>l.name===rawPreset);
+    const found=(state?.looks||[]).find(l=>l.name===rawPreset||l.name.toLowerCase()===lowPreset);
     if(found){
      cmd.selectFace=found.name;
      notes.push('프리셋: '+found.name);
+    }else{
+     const pubFound=(state?.publicPresets||[]).find(p=>p.name===rawPreset||p.name.toLowerCase()===lowPreset||p.id===rawPreset);
+     if(pubFound&&pubFound.look){
+      usedBuiltInPreset=true;
+      const pl=pubFound.look;
+      if(pl.base)patch.base=pl.base;
+      if(pl.hair)patch.hair=pl.hair;
+      if(pl.color)patch.color=pl.color;
+      if(pl.hairDye)patch.hairDye=pl.hairDye;
+      if(pl.lipColor)patch.lipColor=pl.lipColor;
+      if(pl.beard)patch.beard=pl.beard;
+      if(pl.eyes)patch.eyes=pl.eyes;
+      if(pl.shape)Object.assign(sh,pl.shape);
+      if(pl.glasses)Object.assign(gl,pl.glasses);
+      if(pl.clothes)Object.assign(cl,pl.clothes);
+      if(pl.voice)rndVoice=pl.voice;
+      if(pl.mood&&has(faces,pl.mood))patch.mood=pl.mood;
+      notes.push('공개 프리셋: '+pubFound.name);
+     }
     }
    }
   }
@@ -335,6 +356,11 @@ export function translateToolCall(name,args,state){
   if(has(people,a.base)){patch.base=a.base;notes.push('얼굴 베이스: '+people[a.base]+'('+a.base+')')}
   if(has(hairStyles,a.hair)){patch.hair=a.hair;notes.push('헤어: '+hairStyles[a.hair])}
   if(has(beardStyles,a.beard)){patch.beard=a.beard;notes.push('수염: '+beardStyles[a.beard])}
+  const rawMood=a.default_expression??a.defaultExpression??a.impression??a.resting_expression??a.mood;
+  if(has(faces,rawMood)){
+   patch.mood=rawMood;
+   notes.push('기본 인상: '+faces[rawMood]);
+  }
   const hc=a.hair_color??a.color;
   if(has(colors,hc)){patch.color=hc;notes.push('머리색: '+colors[hc])}
   const dyeHex=resolveColorHex(a.hair_dye??a.hairDye);
@@ -385,7 +411,7 @@ export function translateToolCall(name,args,state){
    }
   }
   for(const [k,v] of Object.entries(a)){
-   if(k==='shape'||k==='body'||k==='preset'||k==='style_preset'||k==='character'||k==='base'||k==='face_vibe'||k==='faceVibe'||k==='body_vibe'||k==='bodyVibe'||k==='age_group'||k==='ageGroup'||k==='hair'||k==='beard'||k==='eyes'||k==='top'||k==='bottom'||k==='shoes'||k==='gender'||k==='random'||k==='randomize'||k==='hair_dye'||k==='hairDye'||k==='lip_color'||k==='lipColor')continue;
+   if(k==='shape'||k==='body'||k==='preset'||k==='style_preset'||k==='character'||k==='base'||k==='face_vibe'||k==='faceVibe'||k==='body_vibe'||k==='bodyVibe'||k==='age_group'||k==='ageGroup'||k==='hair'||k==='beard'||k==='eyes'||k==='top'||k==='bottom'||k==='shoes'||k==='gender'||k==='random'||k==='randomize'||k==='hair_dye'||k==='hairDye'||k==='lip_color'||k==='lipColor'||k==='save_as'||k==='saveFaceAs'||k==='save_name'||k==='save'||k==='publish'||k==='save_public'||k==='public'||k==='default_expression'||k==='defaultExpression'||k==='impression'||k==='resting_expression'||k==='mood')continue;
    const camel=aliasMap[k]||k.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());
    if(has(shapeFields,k))applyShapeVal(k,v);
    else if(has(shapeFields,camel))applyShapeVal(camel,v);
@@ -441,7 +467,8 @@ export function translateToolCall(name,args,state){
     notes.push('불러오기: '+cleanName);
    }
   }
-  const cleanSave=typeof a.save_as==='string'?a.save_as.trim():'';
+  const cleanSaveRaw=a.save_as??a.saveFaceAs??a.save_name??(typeof a.save==='string'?a.save:'');
+  const cleanSave=typeof cleanSaveRaw==='string'?cleanSaveRaw.trim():'';
   if(cleanSave&&cleanSave.length<=32){
    cmd.saveFaceAs=cleanSave;
    notes.push('저장: '+cleanSave);
@@ -450,14 +477,18 @@ export function translateToolCall(name,args,state){
   const v=resolveVoiceName(a.voice)||rndVoice;
   if(v){
    nextVoice=v;
+   if(cmd.face)cmd.face.voice=v;
    notes.push('목소리: '+v);
   }
+  const wantPublish=a.publish===true||a.save_public===true||a.public===true;
+  const publishRequest=wantPublish?{name:cleanSave||cleanName||lookName(state?.current||{base:'mei'}),author:typeof a.author==='string'?a.author.trim().slice(0,24):'AI'}:null;
+  if(publishRequest)notes.push('공개 프리셋 등록');
   const captureRequest=a.capture===true?{reason:String(a.capture_reason||a.captureReason||'').trim()}:null;
   if(captureRequest)notes.push('화면 캡처 요청');
-  return {cmd,nextVoice,summary:notes.join(' · '),captureRequest};
+  return {cmd,nextVoice,summary:notes.join(' · '),captureRequest,publishRequest};
  }
 
- return {cmd:null,nextVoice:'',summary:'',captureRequest:null};
+ return {cmd:null,nextVoice:'',summary:'',captureRequest:null,publishRequest:null};
 }
 
 export function buildAiSystemPrompt({state,voice='Kore',withTools=true}){

@@ -119,7 +119,14 @@ export class Actor {
    this.orbitScale=clamp(this.orbitScale*(1+delta*.0012),.3,4.0);
  }
  async init(look,scene,progress){
-   const e=this.engine=new Engine(this.canvas,{base:'/assets/',envSize:this.isMobile?128:256});
+   this.engine=new Engine(this.canvas,{base:'/assets/',envSize:this.isMobile?128:256});
+   const e=this.engine;
+   try{
+     const ext=e.gl?.getExtension('WEBGL_debug_renderer_info');
+     const raw=String(ext?e.gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):e.gl?.getParameter(e.gl.RENDERER)||'');
+     this.gpuName=raw.replace(/^ANGLE\s*\(([^,]+,\s*)?/i,'').replace(/\)\s*$/,'').replace(/\s*Direct3D.*$/i,'').trim()||raw||'WebGL2 GPU';
+     this.hwAccel=!/SwiftShader|llvmpipe|Software|Basic Render|Mesa OffScreen/i.test(raw);
+   }catch{this.gpuName='WebGL2 GPU';this.hwAccel=true}
    this.tier=detectInitialTier(e.gl,this.isMobile);
    this.extraScale=1;
    e.params.env=scene==='studio'||scene==='plainColor'?'office':scene;
@@ -186,7 +193,7 @@ export class Actor {
    const t=this.activeTier(),c=this.canvas;
    const effScale=clamp(t.scale*(this.quality==='auto'?this.extraScale:1),.34,1);
    const rw=Math.round((c?.width||0)*effScale),rh=Math.round((c?.height||0)*effScale);
-   return {quality:this.quality,tier:t.id,label:t.label,fps:Math.round(this.fps),width:rw,height:rh,scale:effScale,isMobile:this.isMobile};
+   return {quality:this.quality,tier:t.id,label:t.label,fps:Math.round(this.fps),width:rw,height:rh,scale:effScale,isMobile:this.isMobile,gpu:this.gpuName||'WebGL2 GPU',hwAccel:this.hwAccel!==false};
  }
  captureSnapshot(maxSide=720,quality=.86){
    if(!this.engine||!this.h)return null;
@@ -536,10 +543,12 @@ export class Actor {
      im.cur[k]=nv;
      if(nv>.003&&Object.hasOwn(X,k))w[X[k]]=clamp(Math.max(w[X[k]],nv),0,1);
    }
-   if(live&&!mirrorOn&&negExpr<.15&&(w[X.jaw_drop]||0)<.3){
+   if(live&&!mirrorOn&&negExpr<.15&&(w[X.jaw_drop]||0)<.3&&this.restMood!=='neutral'&&this.restMood!=='focused'){
+     const smileFloor=this.restMood==='happy'?.34:.26;
+     const cheekFloor=this.restMood==='happy'?.16:.12;
      for(const side of ['l','r']){
-       w[X['lip_corner_puller_'+side]]=Math.max(w[X['lip_corner_puller_'+side]],.22);
-       w[X['cheek_raiser_'+side]]=Math.max(w[X['cheek_raiser_'+side]],.1);
+       w[X['lip_corner_puller_'+side]]=Math.max(w[X['lip_corner_puller_'+side]],smileFloor);
+       w[X['cheek_raiser_'+side]]=Math.max(w[X['cheek_raiser_'+side]],cheekFloor);
      }
    }
    // Real-time webcam facial expression mirroring (52 ARKit blendshapes -> 68 GNM channels)

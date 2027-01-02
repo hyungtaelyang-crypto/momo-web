@@ -1,8 +1,10 @@
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { brotliCompressSync, createBrotliCompress, createGzip, gzipSync, constants as zlibConstants } from 'node:zlib';
+import { checkLook } from './public/core.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const pub = resolve(root, 'public');
@@ -255,10 +257,152 @@ function reqOrigin(req) {
   return PUBLIC_URL;
 }
 
+// === Public Shared Avatar Presets (appearance-only JSON, no user env/keys/photos) ===
+const DATA_DIR = resolve(process.env.DATA_DIR || resolve(root, 'data'));
+const PUBLIC_PRESETS_FILE = resolve(DATA_DIR, 'public-presets.json');
+const MAX_PUBLIC_PRESETS = 200;
+
+function loadPublicPresets() {
+  try {
+    if (existsSync(PUBLIC_PRESETS_FILE)) {
+      const parsed = JSON.parse(readFileSync(PUBLIC_PRESETS_FILE, 'utf8'));
+      if (Array.isArray(parsed)) return parsed.filter((x) => x && typeof x === 'object' && x.id && x.name && x.look);
+    }
+  } catch {}
+  return [];
+}
+
+let publicPresets = loadPublicPresets();
+
+function persistPublicPresets() {
+  try {
+    mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(PUBLIC_PRESETS_FILE, JSON.stringify(publicPresets, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('Failed to write public-presets.json:', e?.message || e);
+  }
+}
+
+function publicPresetListView() {
+  return publicPresets.map(({ deleteToken: _tok, ...rest }) => rest);
+}
+
+function sanitizePublicLook(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid avatar appearance');
+  const clean = {};
+  for (const k of ['base', 'color', 'hair', 'beard', 'hairDye', 'lipColor', 'eyes', 'shape', 'clothes', 'glasses', 'voice', 'mood']) {
+    if (raw[k] !== undefined && raw[k] !== null && raw[k] !== '') clean[k] = raw[k];
+  }
+  if (!clean.base) clean.base = 'mei';
+  checkLook(clean);
+  return clean;
+}
+
+function handleGetPublicPresets(_req, res) {
+  setBridgeCors(res);
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  return res.end(JSON.stringify({ ok: true, presets: publicPresetListView() }));
+}
+
+async function handleCreatePublicPreset(req, res) {
+  setBridgeCors(res);
+  const chunks = [];
+  let total = 0;
+  for await (const ch of req) {
+    total += ch.length;
+    if (total > 32 * 1024) {
+      res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8' });
+      return res.end('{"ok":false,"error":"Payload too large"}');
+    }
+    chunks.push(ch);
+  }
+  let body;
+  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch {
+    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end('{"ok":false,"error":"Invalid JSON"}');
+  }
+  const name = String(body?.name || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+  if (!name) {
+    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end('{"ok":false,"error":"Please enter a preset name (1-32 chars)."}');
+  }
+  const author = String(body?.author || '').replace(/\s+/g, ' ').trim().slice(0, 24);
+  let cleanLook;
+  try {
+    cleanLook = sanitizePublicLook(body?.look);
+  } catch (e) {
+    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(JSON.stringify({ ok: false, error: e?.message || 'Invalid avatar appearance' }));
+  }
+  const voice = typeof body?.voice === 'string' && /^[FM][1-5]$|^(Aoede|Kore|Leda|Zephyr|Puck|Charon|Fenrir|Orus)$/.test(body.voice) ? body.voice : (cleanLook.voice || '');
+  if (voice) cleanLook.voice = voice;
+
+  const existingToken = typeof body?.deleteToken === 'string' ? body.deleteToken.trim() : '';
+  const existIdx = publicPresets.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (existIdx >= 0) {
+    const existing = publicPresets[existIdx];
+    if (existingToken && existing.deleteToken === existingToken) {
+      const updated = { ...existing, name, author: author || existing.author, look: cleanLook, updatedAt: Date.now() };
+      publicPresets[existIdx] = updated;
+      persistPublicPresets();
+      const { deleteToken: tok, ...pubView } = updated;
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(JSON.stringify({ ok: true, updated: true, preset: pubView, deleteToken: tok, presets: publicPresetListView() }));
+    }
+    res.writeHead(409, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end('{"ok":false,"error":"A public preset with that name already exists. Please use a different name."}');
+  }
+
+  const deleteToken = randomBytes(16).toString('hex');
+  const entry = {
+    id: 'pub-' + Date.now().toString(36) + '-' + randomBytes(3).toString('hex'),
+    name,
+    author,
+    look: cleanLook,
+    createdAt: Date.now(),
+    deleteToken
+  };
+  publicPresets.unshift(entry);
+  if (publicPresets.length > MAX_PUBLIC_PRESETS) publicPresets = publicPresets.slice(0, MAX_PUBLIC_PRESETS);
+  persistPublicPresets();
+  const { deleteToken: _t, ...pubView } = entry;
+  res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  return res.end(JSON.stringify({ ok: true, preset: pubView, deleteToken, presets: publicPresetListView() }));
+}
+
+async function handleDeletePublicPreset(req, res, id) {
+  setBridgeCors(res);
+  const idx = publicPresets.findIndex((p) => p.id === id);
+  if (idx < 0) {
+    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end('{"ok":false,"error":"Preset not found"}');
+  }
+  let token = String(req.headers['x-delete-token'] || '').trim();
+  if (!token) {
+    const chunks = [];
+    let total = 0;
+    for await (const ch of req) {
+      total += ch.length;
+      if (total > 4096) break;
+      chunks.push(ch);
+    }
+    try { token = String(JSON.parse(Buffer.concat(chunks).toString('utf8'))?.deleteToken || '').trim(); } catch {}
+  }
+  if (!token || publicPresets[idx].deleteToken !== token) {
+    res.writeHead(403, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end('{"ok":false,"error":"Only the original publisher can delete this public preset."}');
+  }
+  publicPresets.splice(idx, 1);
+  persistPublicPresets();
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  return res.end(JSON.stringify({ ok: true, presets: publicPresetListView() }));
+}
+
 function setBridgeCors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Delete-Token');
 }
 
 async function handleBridgeSend(req, res) {
@@ -395,10 +539,25 @@ function handleRequest(req, res) {
     return res.end('Bad Request');
   }
 
-  if (req.method === 'OPTIONS' && (pathname.startsWith('/api/bridge') || pathname === '/api/events' || pathname === '/api/synthesize' || pathname === '/api/voice-ready' || pathname === '/healthz')) {
+  if (req.method === 'OPTIONS' && (pathname.startsWith('/api/bridge') || pathname.startsWith('/api/public-presets') || pathname.startsWith('/api/public-looks') || pathname === '/api/events' || pathname === '/api/synthesize' || pathname === '/api/voice-ready' || pathname === '/healthz')) {
     setBridgeCors(res);
     res.writeHead(204);
     return res.end();
+  }
+
+  if (req.method === 'GET' && (pathname === '/api/public-presets' || pathname === '/api/public-looks')) {
+    return handleGetPublicPresets(req, res);
+  }
+
+  if (req.method === 'POST' && (pathname === '/api/public-presets' || pathname === '/api/public-looks')) {
+    handleCreatePublicPreset(req, res);
+    return;
+  }
+
+  if (req.method === 'DELETE' && (pathname.startsWith('/api/public-presets/') || pathname.startsWith('/api/public-looks/'))) {
+    const id = pathname.split('/').pop();
+    handleDeletePublicPreset(req, res, id);
+    return;
   }
 
   if (req.method === 'POST' && pathname === '/api/synthesize') {

@@ -375,22 +375,40 @@ export function sample(frames,ms,base={},returnMs=390,entry=base) {
  return returnMs ? blend(before,base,ease((ms-time)/returnMs)) : before;
 }
 // Natural per-expression hold & smooth release timings (ms): [holdMs, releaseMs]
-// Resting moods (neutral, soft, calm) hold steadily; expressive peaks naturally relax back to a gentle baseline.
+// Expressive emotions hold clearly so they never feel cut short, then smoothly relax back to a warm smiling baseline.
 const EXPR_DECAY={
- surprised:[2800,2200],wink:[1800,1400],puff:[2600,1800],whistle:[2600,1800],
- afraid:[3200,2400],disgust:[3000,2200],perplexed:[3600,2400],skeptical:[3800,2400],
- amused:[4200,2600],joy:[4400,2800],excited:[4400,2800],angry:[4800,3000],
- sad:[5200,3200],worried:[5000,3000],pout:[4400,2800],sorry:[4800,2800],
- shy:[4400,2800],touched:[5000,3000],proud:[4800,2800],curious:[4400,2600],
- thinking:[4800,2800],focused:[5200,3000],tired:[5400,3200],sleepy:[5600,3200],
- happy:[6400,3600]
+ wink:[3600,2400],
+ surprised:[6500,3500],puff:[6500,3500],whistle:[6500,3500],
+ afraid:[7000,3500],disgust:[7000,3500],perplexed:[7500,3500],skeptical:[7500,3500],
+ amused:[9500,4000],joy:[11000,4500],excited:[11000,4500],angry:[9000,4000],
+ sad:[9500,4000],worried:[9000,4000],pout:[8500,3800],sorry:[9000,4000],
+ shy:[10000,4000],touched:[11000,4500],proud:[11000,4500],curious:[9000,4000],
+ thinking:[9000,4000],focused:[9500,4000],tired:[9500,4000],sleepy:[10000,4000],
+ happy:[18000,5000]
 };
-const REST_MOOD=emotion('soft',.35);
+export const REST_MOOD_PRESETS={
+ soft:{label:'잔잔한 미소 (기본)',en:'Gentle Smile (Default)',strength:.78},
+ happy:{label:'환한 웃는 인상',en:'Warm Bright Smile',strength:.66},
+ calm:{label:'편안하고 온화한 인상',en:'Calm & Serene',strength:.85},
+ amused:{label:'살짝 장난기 있는 인상',en:'Playful Smirk',strength:.62},
+ proud:{label:'당당하고 자신감 있는 인상',en:'Confident & Proud',strength:.62},
+ shy:{label:'수줍고 부드러운 인상',en:'Shy & Sweet',strength:.65},
+ curious:{label:'호기심 어린 인상',en:'Curious & Attentive',strength:.58},
+ focused:{label:'시크·진지한 인상',en:'Chic & Focused',strength:.55},
+ neutral:{label:'차분한 무표정',en:'Neutral / Plain',strength:0}
+};
 
 export class Player {
  constructor(notify=()=>{}) {
-   this.notify=notify;this.sequence=[];this.from={};this.target={};this.t0=0;this.id='neutral';this.strength=1;
+   this.notify=notify;this.sequence=[];this.from={};this.target={};this.t0=0;this.id='soft';this.strength=.78;
+   this.restId='soft';this.restTarget=emotion('soft',.78);
    this.holdMs=0;this.releaseMs=0;this.entry=null;this.lastPose={};
+ }
+ setRestMood(id='soft',strength) {
+   const key=Object.hasOwn(moods,id)?id:'soft';
+   const str=Number.isFinite(Number(strength))?clamp(Number(strength),0,1):(REST_MOOD_PRESETS[key]?.strength??.7);
+   this.restId=key;
+   this.restTarget=emotion(key,str);
  }
  moodAt(now) {
    const elapsed=Math.max(0,now-this.t0);
@@ -398,19 +416,20 @@ export class Player {
    if(elapsed<attack)return blend(this.from,this.target,ease(elapsed/attack));
    if(this.holdMs>0&&this.releaseMs>0){
      const after=elapsed-attack-this.holdMs;
-     if(after>0)return blend(this.target,REST_MOOD,ease(after/this.releaseMs));
+     if(after>0)return blend(this.target,this.restTarget,ease(after/this.releaseMs));
    }
    return this.target;
  }
  run(cue,now=performance.now()) {
-   if(cue.stop){this.sequence=[];this.from={};this.target={};this.id='neutral';this.strength=1;this.holdMs=0;this.releaseMs=0;this.entry=null;this.lastPose={};this.notify(null)}
+   if(cue.stop){this.sequence=[];this.from=this.moodAt(now);this.t0=now;this.id=this.restId;this.strength=1;this.target=this.restTarget;this.holdMs=0;this.releaseMs=0;this.entry=null;this.lastPose={};this.notify(null)}
    if(cue.expression || cue.intensity!==undefined) {
      this.from=this.moodAt(now);this.t0=now;
      this.id=cue.expression||this.id;this.strength=cue.intensity??1;
      this.target=emotion(this.id,this.strength);
      const decay=EXPR_DECAY[this.id];
-     this.holdMs=Number.isFinite(Number(cue.holdMs))?Math.max(0,Number(cue.holdMs)):(decay?decay[0]:0);
-     this.releaseMs=decay?decay[1]:(this.holdMs>0?2200:0);
+     const isRest=this.id===this.restId;
+     this.holdMs=Number.isFinite(Number(cue.holdMs))?Math.max(0,Number(cue.holdMs)):(isRest?0:(decay?decay[0]:0));
+     this.releaseMs=isRest?0:(decay?decay[1]:(this.holdMs>0?3200:0));
    }
    if(cue.clips?.length) {
      this.entry=this.sequence.length?{...this.lastPose}:null;

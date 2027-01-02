@@ -1,6 +1,6 @@
 import {art} from './icons.js';
 import {Actor,scenes,shots,shotForZoom} from './actor.js';
-import {Player,channels,moves,faces,emotion,framesFor} from './motion.js';
+import {Player,channels,moves,faces,emotion,framesFor,REST_MOOD_PRESETS} from './motion.js';
 import {
  clearFrame,glassesStyles,glassesColors,lensColors,frameLimits,people,CHARACTER_PRESETS,shapeFields,
  defaultLook,lookName,hairStyles,beardStyles,colors,eyes,tops,bottoms,shoes,topColors,bottomColors,
@@ -130,7 +130,13 @@ actor.autoCam=store.get('autoCam','1')!=='0';
 const initialScene=scenes[store.get('scene','office')]?store.get('scene','office'):'office';
 
 const player=new Player(c=>{activeClip=c});
-player.run({expression:'soft',intensity:.75},0);
+function syncRestMood(src=look){
+ const m=(src?.mood&&Object.hasOwn(faces,src.mood))?src.mood:'soft';
+ actor.restMood=m;
+ player.setRestMood(m);
+}
+syncRestMood(look);
+player.run({expression:look?.mood||'soft',intensity:REST_MOOD_PRESETS[look?.mood||'soft']?.strength??.78},0);
 
 // Korean TTS + syllable lip-sync for Web AI Bridge (DeepSeek / ChatGPT / Claude Web)
 let webVoiceLoop=false,webRec=null,webListenTimer=0;
@@ -144,9 +150,10 @@ function pauseWebListen(){
  if(inp&&inp.dataset.ph)inp.placeholder=inp.dataset.ph;
 }
 const webVoice=new WebVoice(()=>{
- if(webVoiceLoop)scheduleWebListen(900);
+ if(webVoiceLoop&&!webRec)scheduleWebListen(250);
 },()=>{
- pauseWebListen();
+ // Keep SpeechRecognition running during TTS so user can barge in naturally while the avatar is talking!
+ if(webVoiceLoop&&!webRec)scheduleWebListen(180);
 });
 webVoice.enabled=store.get('webTts','1')!=='0';
 webVoice.setPreset(selectedVoice);
@@ -200,23 +207,44 @@ async function sendToWebAiBridge(text,{image='',imageName='momo-avatar.jpg',bubb
  return false;
 }
 
-function isEchoOfRecentTts(transcript){
- if(!webVoice.lastSpokenText)return false;
- if(performance.now()-webVoice.lastEndedAt>4200)return false;
+function activeTtsCorpus(){
+ const parts=[];
+ if(webVoice.lastSpokenText)parts.push(webVoice.lastSpokenText);
+ if(webVoice.current?.text)parts.push(webVoice.current.text);
+ if(Array.isArray(webVoice.queue)){
+  for(const q of webVoice.queue)if(q?.text)parts.push(q.text);
+ }
+ return parts.join(' ');
+}
+const BARGE_IN_KEYWORDS=/^(잠깐|잠시|잠시만|멈춰|그만|스톱|아니|저기|있잖아|근데|잠깐만|됐어|알겠어|wait|stop|hold on|hey|excuse me|actually|no wait)/i;
+function isEchoOfRecentTts(transcript,speakingNow=false){
+ const corpus=activeTtsCorpus();
+ if(!corpus)return false;
+ if(!speakingNow&&performance.now()-webVoice.lastEndedAt>3200)return false;
+ const raw=String(transcript||'').trim();
+ if(BARGE_IN_KEYWORDS.test(raw)&&raw.length<=12)return false;
  const norm=s=>String(s||'').toLowerCase().replace(/[^가-힣a-z0-9]/g,'');
- const t=norm(transcript),s=norm(webVoice.lastSpokenText);
- if(!t||!s||t.length<4)return false;
- if(s.includes(t)&&t.length>=6)return true;
+ const t=norm(raw),s=norm(corpus);
+ if(!t||!s||t.length<3)return false;
+ if(s.includes(t)&&t.length>=(speakingNow?4:6))return true;
+ // Word overlap check (helpful for English & spaced Korean)
+ const words=raw.toLowerCase().replace(/[^가-힣a-z0-9\s]/g,' ').split(/\s+/).filter(w=>w.length>=2);
+ if(words.length>=2){
+  let wh=0;
+  for(const w of words)if(s.includes(norm(w)))wh++;
+  if(wh/words.length>=(speakingNow?0.6:0.72))return true;
+ }
+ // Character bigram overlap check
  let hit=0,tot=0;
  for(let i=0;i<t.length-1;i++){
   tot++;
   if(s.includes(t.slice(i,i+2)))hit++;
  }
- return tot>0&&(hit/tot)>=0.72;
+ return tot>0&&(hit/tot)>=(speakingNow?0.58:0.72);
 }
 
 function startWebListenOnce(){
- if(!webVoiceLoop||webRec||webVoice.active)return;
+ if(!webVoiceLoop||webRec)return;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(!SR){webVoiceLoop=false;updateWebVoiceBtn();note('이 브라우저는 음성 인식을 지원하지 않아요. Chrome/Edge를 사용해 주세요.');return}
  const inp=$('message');
@@ -225,14 +253,11 @@ function startWebListenOnce(){
  rec.lang=SUPPORTED_LANGS[uiLang]?.bcp47||'ko-KR';rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=3;
  let handledIdx=-1;
  rec.onstart=()=>{
-  if(webRec===rec&&inp&&!inp.value)inp.placeholder='🎙️ 듣고 있어요… 편하게 말씀해 주세요';
+  if(webRec===rec&&inp&&!inp.value)inp.placeholder='🎙️ 듣고 있어요… 말하면 바로 끼어들 수 있어요';
  };
  rec.onresult=e=>{
   if(webRec!==rec)return;
-  if(webVoice.active||performance.now()-webVoice.lastEndedAt<600){
-   pauseWebListen();
-   return;
-  }
+  const speakingNow=webVoice.active;
   let interim='',finalText='',bestConf=1;
   for(let i=Math.max(e.resultIndex,handledIdx+1);i<e.results.length;i++){
    const res=e.results[i];
@@ -250,20 +275,31 @@ function startWebListenOnce(){
     interim+=(interim?' ':'')+seg;
    }
   }
-  if(interim&&inp&&!inp.value){
-   inp.placeholder='🎙️ '+interim;
+  // Barge-in on genuine user speech while avatar TTS is still playing!
+  if(interim){
+   const cleanInt=interim.trim();
+   const isEchoInt=speakingNow&&isEchoOfRecentTts(cleanInt,true);
+   if(speakingNow&&!isEchoInt&&(cleanInt.length>=3||BARGE_IN_KEYWORDS.test(cleanInt))){
+    webVoice.stop();
+   }
+   if(!isEchoInt&&inp&&!inp.value){
+    inp.placeholder='🎙️ '+cleanInt;
+   }
   }
   if(finalText){
    const clean=finalText.trim();
-   if(inp&&!inp.value)inp.placeholder='🎙️ 듣고 있어요… 편하게 말씀해 주세요';
-   const lowConf=bestConf>0&&bestConf<0.25;
-   const strayChar=clean.length===1&&!/^(응|네|예|어|뭐|왜|잘|음|아|오|야|응|그래)$/.test(clean);
+   if(inp&&!inp.value)inp.placeholder='🎙️ 듣고 있어요… 말하면 바로 끼어들 수 있어요';
+   const minConf=speakingNow?0.42:0.25;
+   const lowConf=bestConf>0&&bestConf<minConf;
+   const strayChar=clean.length===1&&!/^(응|네|예|어|뭐|왜|잘|음|아|오|야|그래)$/.test(clean);
    if(lowConf||strayChar){
     return;
    }
-   if(isEchoOfRecentTts(clean)){
+   if(isEchoOfRecentTts(clean,speakingNow)){
     return;
    }
+   // User spoke a real utterance — interrupt any ongoing avatar TTS immediately!
+   if(webVoice.active)webVoice.stop();
    if(connMode==='api'){
     if(hasActiveProviderReady())send(clean);
     else{note('먼저 API 키를 입력해 주세요.');keyDialog()}
@@ -281,7 +317,7 @@ function startWebListenOnce(){
  rec.onend=()=>{
   if(webRec===rec)webRec=null;
   if(inp&&inp.dataset.ph&&inp.placeholder.startsWith('🎙️'))inp.placeholder=inp.dataset.ph;
-  if(webVoiceLoop&&!webVoice.active)scheduleWebListen(250);
+  if(webVoiceLoop)scheduleWebListen(200);
  };
  try{rec.start()}catch{if(webRec===rec)webRec=null}
 }
@@ -308,8 +344,97 @@ $('webVoiceBtn').onclick=()=>{
 };
 
 function getLiveStateSnapshot(){
- return {current:look,looks:info.looks||[],customs:info.customs||[]};
+ return {current:look,looks:info.looks||[],customs:info.customs||[],publicPresets:publicPresets||[]};
 }
+
+// === Global Public Presets (appearance-only shared presets) + Share Links (?look=...) ===
+let publicPresets=[];
+function getPubTokens(){
+ try{return JSON.parse(localStorage.getItem('momo.pubTokens')||'{}')}catch{return {}}
+}
+function savePubToken(id,token){
+ try{const m=getPubTokens();m[id]=token;localStorage.setItem('momo.pubTokens',JSON.stringify(m))}catch{}
+}
+function removePubToken(id){
+ try{const m=getPubTokens();delete m[id];localStorage.setItem('momo.pubTokens',JSON.stringify(m))}catch{}
+}
+async function fetchPublicPresets(){
+ try{
+  const r=await fetch('/api/public-presets',{cache:'no-store'});
+  if(r.ok){
+   const j=await r.json();
+   if(Array.isArray(j.presets))publicPresets=j.presets;
+  }
+ }catch{}
+ return publicPresets;
+}
+async function publishPublicPreset({name,author='',lookObj=look,voice=selectedVoice}){
+ const cleanLook=currentFacePayload(lookObj);
+ delete cleanLook.photo;
+ if(voice)cleanLook.voice=voice;
+ const tokens=getPubTokens();
+ const existing=publicPresets.find(p=>p.name.toLowerCase()===name.toLowerCase());
+ const deleteToken=existing?tokens[existing.id]:'';
+ const r=await fetch('/api/public-presets',{
+  method:'POST',
+  headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({name,author,look:cleanLook,voice,deleteToken})
+ });
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok||!j.ok)throw new Error(j.error||('HTTP '+r.status));
+ if(Array.isArray(j.presets))publicPresets=j.presets;
+ if(j.preset?.id&&j.deleteToken)savePubToken(j.preset.id,j.deleteToken);
+ return j.preset;
+}
+async function deletePublicPreset(id){
+ const tok=getPubTokens()[id];
+ if(!tok)throw new Error('Only the creator browser can delete this preset.');
+ const r=await fetch('/api/public-presets/'+encodeURIComponent(id),{
+  method:'DELETE',
+  headers:{'Content-Type':'application/json','X-Delete-Token':tok},
+  body:JSON.stringify({deleteToken:tok})
+ });
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok||!j.ok)throw new Error(j.error||('HTTP '+r.status));
+ if(Array.isArray(j.presets))publicPresets=j.presets;
+ removePubToken(id);
+ return true;
+}
+function buildShareLookUrl(name='',src=look){
+ const clean=currentFacePayload(src);
+ delete clean.photo;
+ if(selectedVoice)clean.voice=selectedVoice;
+ const payload={name:String(name||src?.name||'').trim().slice(0,32),look:clean};
+ const bytes=new TextEncoder().encode(JSON.stringify(payload));
+ let bin='';for(const b of bytes)bin+=String.fromCharCode(b);
+ const b64=btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const u=new URL(location.href);
+ u.searchParams.set('look',b64);
+ return u.toString();
+}
+async function applySharedLookFromUrl(){
+ const raw=new URLSearchParams(location.search).get('look');
+ if(!raw)return;
+ try{
+  const pad=raw.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((raw.length+3)%4);
+  const bin=atob(pad);
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  const parsed=JSON.parse(new TextDecoder().decode(bytes));
+  if(parsed?.look&&typeof parsed.look==='object'){
+   const cmd={face:parsed.look};
+   if(parsed.name)cmd.saveFaceAs=parsed.name;
+   const {cue}=await api('local',cmd);
+   if(cue?.look)changeLook(cue.look,false);
+   if(parsed.look.voice&&LIVE_VOICES[parsed.look.voice]){
+    selectedVoice=parsed.look.voice;store.set('voice',selectedVoice);
+    webVoice.setPreset(selectedVoice);geminiLive.setVoice(geminiVoiceOf(selectedVoice));
+   }
+   note((parsed.name?`"${parsed.name}" `:'')+'공유된 아바타 외형을 불러왔어요!');
+  }
+ }catch(e){console.warn('Invalid shared look URL',e)}
+}
+fetchPublicPresets().catch(()=>{});
 
 let liveCallState='idle';
 let activeLive=null;
@@ -822,7 +947,14 @@ function applyCue(cue,show=true){
  if(!ready){queued.push(()=>applyCue(cue,show));return}
  if(cue.stop)stopMotion();
  if(cue.expression==='wink'&&cue.clips.some(c=>c.id==='wink'||c.id==='winkLeft'))cue.expression='soft';
- if(cue.look)changeLook(cue.look,false);
+ if(cue.look){
+  const switchedBase=cue.look.base&&cue.look.base!==look?.base;
+  changeLook(cue.look,false);
+  if(switchedBase&&!cue.expression){
+   const m=cue.look.mood||look?.mood||'happy';
+   cue={...cue,expression:m==='soft'?'happy':m,intensity:.78};
+  }
+ }
  if(cue.shot&&shots[cue.shot]){actor.setShot(cue.shot);store.set('shot',cue.shot)}
  if(cue.scene&&scenes[cue.scene]){store.set('scene',cue.scene);actor.background(cue.scene).catch(()=>{})}
  if(cue.camera){
@@ -1082,6 +1214,8 @@ function currentFacePayload(src=look){
  if(src?.eyes&&(Object.hasOwn(eyes,src.eyes)||/^#[0-9a-fA-F]{6}$/.test(src.eyes)))out.eyes=src.eyes;
  if(src?.hair&&Object.hasOwn(hairStyles,src.hair))out.hair=src.hair;
  if(src?.beard&&Object.hasOwn(beardStyles,src.beard))out.beard=src.beard;
+ if(src?.voice&&typeof src.voice==='string'&&LIVE_VOICES[src.voice])out.voice=src.voice;
+ if(src?.mood&&Object.hasOwn(faces,src.mood))out.mood=src.mood;
  if(src?.shape&&typeof src.shape==='object'){
   const sh={};
   for(const [k,v] of Object.entries(src.shape)){
@@ -1116,6 +1250,7 @@ function currentFacePayload(src=look){
 function changeLook(next,sync=true){
  prevLook=structuredClone(look);
  look=structuredClone(next);
+ syncRestMood(look);
  updateNameUI();
  if(ready)actor.setLook(look).catch(e=>note(e.message));
  if(sync){clearTimeout(saveTimer);saveTimer=setTimeout(syncLook,230)}
@@ -1129,7 +1264,8 @@ function syncLook(force=false){
  return currentLookUpdate;
 }
 function editLook(patch){
- const next={...look,...patch};delete next.name;
+ const next={...look,...patch};
+ if(patch.base&&patch.base!==look.base)delete next.name;
  changeLook(next,true);
 }
 function play({expression,actions,clips,intensity=1}){
@@ -1315,7 +1451,7 @@ async function bridgeHelpDialog(){
  const dlBtn=btn('크롬 확장 패키지 다운로드 (.zip)',()=>{
   const a=document.createElement('a');
   a.href='/download/momo-web-ai-bridge.zip';
-  a.download='momo-web-ai-bridge-v1.2.5.zip';
+  a.download='momo-web-ai-bridge-v1.2.6.zip';
   a.click();
   note('크롬 확장 패키지(.zip) 다운로드를 시작했어요!');
  },'primary','Download');
@@ -1373,8 +1509,38 @@ function pickTile(id,display,selectSaved=false){
  const img=el('img');img.src=thumb(id);img.alt='';b.prepend(img);return b;
 }
 
-function facePickerDialog(){
- const grid=el('div','grid'),nodes=[];
+async function facePickerDialog(){
+ const wrap=el('div');
+ const topActions=el('div','toolrow');
+ topActions.append(
+  btn(T('menuSave'),()=>{close();saveFaceDialog()},'primary','Bookmark'),
+  btn(T('menuPhoto'),()=>{close();photoFaceDialog()},'minor','ScanFace'),
+  btn(T('menuLook'),()=>{close();lookEditorDialog()},'minor','UserRoundPen'),
+  btn(uiLang==='ko'?'이름 변경':'Rename',()=>{close();renameDialog(look.name)},'minor','SquarePen')
+ );
+ wrap.append(topActions);
+
+ const pubBox=el('div','chips');
+ pubBox.append(hint('Loading…'));
+ wrap.append(heading(T('publicGalleryHead')),pubBox);
+
+ if(info.looks.length){
+  const items=el('div','chips');
+  for(const item of info.looks){
+   items.append(btn((item.photo?'📷 ':'')+item.name,async()=>{
+    close();await syncLook();
+    const {cue}=await api('local',{selectFace:item.name});
+    if(cue.look){
+     changeLook(cue.look,false);
+     if(cue.look.voice&&LIVE_VOICES[cue.look.voice]){
+      selectedVoice=cue.look.voice;store.set('voice',selectedVoice);webVoice.setPreset(selectedVoice);geminiLive.setVoice(geminiVoiceOf(selectedVoice));
+     }
+    }
+   },look.name===item.name?'active':''));
+  }
+  wrap.append(heading(T('savedLocalHead')),items);
+ }
+
  const presetChips=el('div','chips');
  for(const [pid,pr] of Object.entries(CHARACTER_PRESETS)){
   const shortLabel=uiLang==='ko'?pr.label:(pid+' · '+pr.en);
@@ -1383,26 +1549,51 @@ function facePickerDialog(){
    await window.MomoAI.design({preset:pid,name:pr.label.split(' · ')[0]});
   }));
  }
- nodes.push(heading(uiLang==='ko'?'추천 캐릭터 프리셋 (14종 · 클릭 즉시 적용)':'Curated Character Presets (14)'),presetChips);
- if(info.looks.length){
-  const items=el('div','chips');
-  for(const item of info.looks){
-   items.append(btn((item.photo?'📷 ':'')+item.name,async()=>{
-    close();await syncLook();
-    changeLook((await api('local',{selectFace:item.name})).cue.look,false);
-   },look.name===item.name?'active':''));
-  }
-  nodes.push(heading(uiLang==='ko'?'저장된 얼굴':'Saved Faces'),items);
- }
- nodes.push(heading(uiLang==='ko'?'3D 인물 베이스 (19종)':'3D Face Bases (19)'));
+ wrap.append(heading(T('curatedPresetsHead')),presetChips);
+
+ const grid=el('div','grid');
  grid.append(...Object.entries(people).map(([k,v])=>pickTile(k,v)));
- const actions=el('div','toolrow');
- actions.append(
-  btn(T('menuPhoto'),()=>{close();photoFaceDialog()},'primary','ScanFace'),
-  btn(uiLang==='ko'?'이름 변경':'Rename',()=>{close();renameDialog(look.name)},'minor','SquarePen'),
-  btn(T('menuLook'),()=>{close();lookEditorDialog()},'minor','UserRoundPen')
- );
- dialog(T('menuFaces'),...nodes,grid,actions);
+ wrap.append(heading(T('basesHead')),grid);
+ dialog(T('menuFaces'),wrap);
+
+ const renderPublic=list=>{
+  pubBox.replaceChildren();
+  if(!list.length){
+   pubBox.append(hint(T('publicGalleryEmpty')));
+   return;
+  }
+  const myTokens=getPubTokens();
+  for(const item of list){
+   const holder=el('span','pubChipWrap');
+   const label=item.author?`${item.name} (${item.author})`:item.name;
+   const loadBtn=btn('🌍 '+label,async()=>{
+    close();await syncLook();
+    const face={...item.look,photo:null};
+    const {cue}=await api('local',{face});
+    if(cue?.look){
+     changeLook({...cue.look,name:item.name},false);
+     if(item.look?.voice&&LIVE_VOICES[item.look.voice]){
+      selectedVoice=item.look.voice;store.set('voice',selectedVoice);webVoice.setPreset(selectedVoice);geminiLive.setVoice(geminiVoiceOf(selectedVoice));
+     }
+     note('🌍 "'+item.name+'"');
+    }
+   },look.name===item.name?'active':'');
+   holder.append(loadBtn);
+   if(myTokens[item.id]){
+    const del=el('button','pubDelBtn','×');
+    del.type='button';del.title='Delete';
+    del.onclick=async e=>{
+     e.stopPropagation();
+     try{await deletePublicPreset(item.id);renderPublic(publicPresets);note('Deleted "'+item.name+'"')}
+     catch(err){note(err.message)}
+    };
+    holder.append(del);
+   }
+   pubBox.append(holder);
+  }
+ };
+ renderPublic(publicPresets);
+ fetchPublicPresets().then(renderPublic).catch(()=>{});
 }
 $('name').onclick=facePickerDialog;
 
@@ -1610,6 +1801,19 @@ function lookEditorDialog(){
   );
   wrap.append(hint('평소에는 AI에게 말로 얼굴·옷 변경을 맡기면 됩니다. 직접 세밀하게 만질 때만 사용해 주세요.'),topTools);
 
+  const moodOpts=Object.fromEntries(Object.entries(REST_MOOD_PRESETS).map(([k,v])=>[k,uiLang==='ko'?v.label:v.en]));
+  const moodCard=el('div','card');
+  moodCard.append(
+   heading(uiLang==='ko'?'기본 인상 (평소 표정)':'Default Resting Impression'),
+   field(uiLang==='ko'?'기본 인상':'Impression',select(moodOpts,look.mood||'soft',v=>{
+    editLook({mood:v});
+    player.setRestMood(v);
+    actor.restMood=v;
+    player.run({expression:v,intensity:REST_MOOD_PRESETS[v]?.strength??.75});
+   }))
+  );
+  wrap.append(moodCard);
+
   const cl=look.clothes||{},orig=actor.orig?.clothes||{};
   const outfitCard=el('div','card');
   outfitCard.append(heading('의상'));
@@ -1658,21 +1862,60 @@ function lookEditorDialog(){
 }
 
 function saveFaceDialog(){
- const input=el('input','field'),failure=el('p','error');
- input.placeholder='저장할 얼굴 이름 (1~23자)';input.maxLength=23;
+ const input=el('input','field'),authorInp=el('input','field'),failure=el('p','error');
+ input.placeholder=T('saveNamePh');input.maxLength=32;
  if(look.name)input.value=look.name;
- const ok=btn('저장하기',async()=>{
+ authorInp.placeholder=T('saveAuthorPh');authorInp.maxLength=24;
+ authorInp.value=store.get('pubAuthor','');
+
+ const saveLocal=async()=>{
+  failure.textContent='';
   try{
    clearTimeout(saveTimer);saveTimer=0;
    const to=input.value.trim();
-   const face=currentFacePayload(look);
+   if(!to){failure.textContent=T('saveNamePh');return}
+   const face={...currentFacePayload(look),voice:selectedVoice};
    const {cue}=await api('local',{face,saveFaceAs:to});
    if(cue.look){look=structuredClone(cue.look);updateNameUI()}
-   close();note('"'+to+'"(으)로 현재 얼굴을 그대로 저장했어요.');
+   close();note(T('saveLocalOk',{name:to}));
   }catch(e){failure.textContent=e.message}
- },'primary','Bookmark');
- dialog('얼굴 저장',hint('현재 화면의 얼굴·헤어·의상을 그대로 저장합니다. 같은 이름을 입력하면 덮어씁니다.'),input,failure,ok);
- input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)ok.click()};input.focus();input.select();
+ };
+
+ const savePublic=async()=>{
+  failure.textContent='';
+  try{
+   clearTimeout(saveTimer);saveTimer=0;
+   const to=input.value.trim();
+   if(!to){failure.textContent=T('saveNamePh');return}
+   const author=authorInp.value.trim();
+   if(author)store.set('pubAuthor',author);
+   const face={...currentFacePayload(look),voice:selectedVoice};
+   const {cue}=await api('local',{face,saveFaceAs:to});
+   if(cue.look){look=structuredClone(cue.look);updateNameUI()}
+   await publishPublicPreset({name:to,author,lookObj:cue.look||look,voice:selectedVoice});
+   close();note(T('savePublicOk',{name:to}));
+  }catch(e){failure.textContent=e.message}
+ };
+
+ const copyLink=async()=>{
+  const url=buildShareLookUrl(input.value.trim()||look.name,look);
+  try{
+   await navigator.clipboard.writeText(url);
+   note(T('saveLinkOk'));
+  }catch{
+   failure.textContent=url;
+  }
+ };
+
+ const choiceGrid=el('div','saveChoiceGrid');
+ choiceGrid.append(
+  btn(T('saveLocalBtn'),saveLocal,'minor','Bookmark'),
+  btn(T('savePublicBtn'),savePublic,'primary','Sparkles')
+ );
+ const linkRow=el('div','toolrow');
+ linkRow.append(btn(T('saveLinkBtn'),copyLink,'minor','Copy'));
+ dialog(T('saveTitle'),hint(T('saveHint')),input,authorInp,failure,choiceGrid,linkRow);
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)saveLocal()};input.focus();input.select();
 }
 
 function motionDialog(){
@@ -1707,10 +1950,21 @@ function motionDialog(){
 
 function stageDialog(){
  const perf=actor.getPerfInfo();
- const perfLine=el('p','hint',`현재 그래픽 상태: ${perf.quality==='auto'?'자동 최적화 · ':''}${perf.label} (${perf.width}×${perf.height} · 약 ${perf.fps} FPS)`);
- dialog('카메라 · 배경 설정',
+ const perfLine=el('p','hint',T('stagePerf',{auto:perf.quality==='auto'?T('stageAutoPrefix'):'',label:perf.label,w:perf.width,h:perf.height,fps:perf.fps}));
+ const gpuLine=el('p','hint',perf.hwAccel
+  ?(uiLang==='ko'?`⚡ GPU 하드웨어 가속 (WebGL2): ${perf.gpu}`:`⚡ WebGL2 GPU Hardware Acceleration: ${perf.gpu}`)
+  :(uiLang==='ko'?`⚠️ 소프트웨어 렌더링 감지됨 (${perf.gpu}) — 브라우저 하드웨어 가속을 켜면 훨씬 빨라져요.`:`⚠️ Software rendering detected (${perf.gpu}) — enable browser hardware acceleration for better FPS.`));
+ const moodOpts=Object.fromEntries(Object.entries(REST_MOOD_PRESETS).map(([k,v])=>[k,uiLang==='ko'?v.label:v.en]));
+ dialog(T('stageTitle'),
   perfLine,
-  field('배경',select(scenes,actor.scene,id=>{store.set('scene',id);actor.background(id).catch(()=>note('배경을 불러오지 못했어요.'))})),
+  gpuLine,
+  field(uiLang==='ko'?'기본 인상 (평소 표정)':'Default Resting Impression',select(moodOpts,look.mood||'soft',v=>{
+   editLook({mood:v});
+   player.setRestMood(v);
+   actor.restMood=v;
+   player.run({expression:v,intensity:REST_MOOD_PRESETS[v]?.strength??.75});
+  })),
+  field(uiLang==='ko'?'배경':'Scene',select(scenes,actor.scene,id=>{store.set('scene',id);actor.background(id).catch(()=>note('배경을 불러오지 못했어요.'))})),
   field('카메라 구도',select(Object.fromEntries(Object.entries(shots).map(([k,v])=>[k,v.label])),actor.shot,v=>{actor.setShot(v);store.set('shot',v)})),
   field('그래픽 품질',select({auto:'자동 (느리면 화질 자동 조절 · 추천)',high:'최고 화질 (PC 추천)',medium:'균형 (중화질)',low:'빠르게 (모바일 추천)',ultraLow:'초고속 (저사양 기기)'},actor.quality,v=>{
    actor.setQuality(v);store.set('quality',v);
@@ -1819,6 +2073,7 @@ for(const item of $('dropdown').querySelectorAll('[data-menu]')){
   const k=item.dataset.menu;
   if(k==='bridge')bridgeHelpDialog();
   else if(k==='copyPrompt')copyWebPrompt();
+  else if(k==='save')saveFaceDialog();
   else if(k==='capture')requestAvatarCapture({reason:'사용자가 현재 아바타 화면을 AI에게 직접 공유했어요.'},'manual',{manualTrigger:true});
   else if(k==='lang')languageDialog();
   else if(k==='voice')voiceDialog();
@@ -1844,7 +2099,7 @@ window.MomoAI={
   model:activeLive?.connectedModel||''
  }),
  async design(args){
-  const {cmd,nextVoice,summary,captureRequest}=translateToolCall('avatar_design',args,getLiveStateSnapshot());
+  const {cmd,nextVoice,summary,captureRequest,publishRequest}=translateToolCall('avatar_design',args,getLiveStateSnapshot());
   if(cmd&&Object.keys(cmd).some(k=>k!=='speak')){
    const r=await api('local',cmd);
    if(r?.cue)applyCue(r.cue,false);
@@ -1853,6 +2108,14 @@ window.MomoAI={
   if(nextVoice&&LIVE_VOICES[nextVoice]){
    selectedVoice=nextVoice;store.set('voice',nextVoice);
    geminiLive.setVoice(geminiVoiceOf(nextVoice));webVoice.setPreset(nextVoice);syncKeyPill();
+  }
+  if(publishRequest){
+   try{
+    await publishPublicPreset({name:publishRequest.name,author:publishRequest.author,lookObj:look,voice:selectedVoice});
+    note(T('savePublicOk',{name:publishRequest.name}));
+   }catch(err){
+    note(err.message||'Public preset publish failed');
+   }
   }
   if(typeof args?.tts_voice==='string'){
    webSystemVoice=args.tts_voice.trim();store.set('webSystemVoice',webSystemVoice);webVoice.setSystemVoice(webSystemVoice);
@@ -1935,7 +2198,7 @@ window.MomoAI={
    if(canSpeak){
     webVoice.speakSegments(segs.map((seg,idx)=>({
      text:seg.text||'',
-     onPlay:seg.command?()=>{runSeg(seg.command,idx===0).catch(()=>{})}:null
+     onPlay:seg.command?()=>{runSeg(seg.command,idx===0).catch(e=>{console.warn('Seg error',e);note(e.message||'오류')})}:null
     })),{append:!!payload.appendText});
    }else{
     let delay=0;
@@ -1943,8 +2206,8 @@ window.MomoAI={
      const seg=segs[idx];
      if(seg.command){
       const dMs=delay;
-      if(dMs===0)await runSeg(seg.command,idx===0);
-      else timelineTimers.push(setTimeout(()=>{runSeg(seg.command,idx===0).catch(()=>{})},dMs));
+      if(dMs===0)await runSeg(seg.command,idx===0).catch(e=>{console.warn('Seg error',e);note(e.message||'오류')});
+      else timelineTimers.push(setTimeout(()=>{runSeg(seg.command,idx===0).catch(e=>{console.warn('Seg error',e);note(e.message||'오류')})},dMs));
      }
      if(seg.text)delay+=Math.max(1100,Math.min(3600,seg.text.length*45));
     }
@@ -2029,7 +2292,7 @@ function loop(now){
  if(!ready||document.hidden||now-last<13)return;
  const dt=(now-last)/1000;last=now;
  const eng=activeLive;
- const callSpeech=eng&&eng.active?eng.at(dt):webVoice.at(now);
+ const callSpeech=eng&&eng.active?eng.at(dt):webVoice.at(now,dt);
  if(eng&&eng.active){
   const lvl=eng.state.level||0;
   $('liveCallBtn')?.style.setProperty('--lvl',lvl.toFixed(2));
@@ -2042,13 +2305,14 @@ function showLoad(text){$('preparing').querySelector('span:last-child').textCont
 applyLanguageUI();startChat();
 
 try{
+ await applySharedLookFromUrl();
  await actor.init(look,initialScene,step=>showLoad(({person:T('preparingPerson'),render:T('preparingRender')})[step]||T('preparing')));
  if(JSON.stringify(look)!==JSON.stringify(actor.look))await actor.setLook(look);
  ready=true;$('cover').hidden=true;$('preparing').hidden=true;
  new ResizeObserver(()=>actor.resize()).observe($('stage'));
  for(const run of queued)run();queued=[];
  playIntroChime();
- if(!activeClip)play({expression:'happy',intensity:.78,actions:['greetFlow']});
+ if(!activeClip)play({expression:'happy',intensity:.82,actions:['greetFlow']});
  requestAnimationFrame(loop);
 }catch(e){
  console.error(e);

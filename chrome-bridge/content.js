@@ -28,7 +28,7 @@
     '     · 남성 6종: minjun(깔끔 20대 캠퍼스), leo(탄탄한 애슬레틱), daniel(댄디 30대 안경·셔츠), marco_style(지중해 수염·컬), tomas_fit(든든한 40대), kenji_sage(품격 시니어 신사)',
     '   - 3D 얼굴 베이스(base 19종): 여성 mei(27·동아시아), clara(26·서양), freya(28·북유럽), ingrid(31·북유럽), anjali(34·남아시아), helen(42), rosa(53), ellen(66), ruth(72) / 남성 isaac(29), nico(30), joel(36), marco(43), tomas(46), paul(57), samuel(64), frank(68), walter(71), kenji(73·동아시아)',
     '   - 얼굴·체형 프리셋: face_vibe(soft_cute, youthful_fresh, chic_sharp, warm_natural, doll_glam, cool_neutral, mature_elegant, masculine_sharp) / body_vibe(slim, athletic, curvy, tall_model, petite, broad_strong)',
-    '   - 랜덤 생성: gender("female"/"male"), age_group("young"/"adult"/"senior"), random(true), name("자유 이름"), save_as("저장 이름") (현재 얼굴을 유지하며 일부만 바꿀 때는 preset/base/random 없이 바꿀 항목만 넣으면 됨!)',
+    '   - 랜덤 생성·기본인상·저장: gender("female"/"male"), age_group("young"/"adult"/"senior"), random(true), default_expression(soft,happy,calm,amused,proud,shy,curious,focused,neutral), name("자유 이름"), save_as("저장 이름"), publish(true면 공개 프리셋 등록) (현재 얼굴 유지 시 preset/base/random 생략!)',
     '6) 세부 조형(shape 또는 body 객체, 또는 평면 키로 바로 지정 가능):',
     '   - 체형 12종(-1~1): height(키), weight(체중), muscle(근육), figure(체형곡선), bust(가슴), shoulders(어깨), chest(가슴통), waist(허리), hips(골반), neckSize(목굵기), arms(팔), legs(다리)',
     '   - 얼굴윤곽 13종(-1~1): faceWidth, faceLength, cheeks, cheekbones, jawWidth, chinWidth, chinHeight, chinForward, foreheadHeight, foreheadSlope, masculine, earSize, earAngle',
@@ -58,7 +58,7 @@
     'voice', 'voice_rate', 'voice_pitch', 'shot', 'scene', 'camera', 'gender', 'random', 'randomize',
     'preset', 'style_preset', 'character', 'base', 'face_vibe', 'faceVibe', 'body_vibe', 'bodyVibe', 'age_group', 'ageGroup', 'hair', 'hair_color', 'hair_dye', 'hairDye', 'hair_dye_amount',
     'beard', 'eyes', 'lip_color', 'lipColor', 'glasses', 'top', 'top_color', 'bottom', 'bottom_color',
-    'shoes', 'shoe_color', 'shape', 'body', 'name', 'save_as', 'save_motion', 'capture', 'capture_reason'
+    'shoes', 'shoe_color', 'shape', 'body', 'name', 'save_as', 'saveFaceAs', 'save_name', 'publish', 'save_public', 'default_expression', 'impression', 'mood', 'save_motion', 'capture', 'capture_reason'
   ]);
   const MAX_SEEN = 500;
 
@@ -813,50 +813,77 @@
     if (b.getAttribute('aria-disabled') === 'true') return false;
     if (b.classList?.contains('disabled')) return false;
     const style = getComputedStyle(b);
-    if (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none') return false;
+    if (style.display === 'none' || style.visibility === 'hidden' || style.pointerEvents === 'none' || Number(style.opacity) === 0) return false;
+    const r = b.getBoundingClientRect();
+    if (r.width < 6 || r.height < 6) return false;
     return true;
   }
 
-  function findSendButton(cur) {
+  function findStopButton() {
     const selectors = [
+      'button[data-testid="stop-button"]',
+      'button[aria-label*="stop" i]',
+      'button[aria-label*="중지"]',
+      'button[aria-label*="정지"]',
+      'button[aria-label*="생성 중지"]',
+      'button[aria-label*="cancel" i]',
+      'div[role="button"][aria-label*="stop" i]',
+      'div[role="button"][aria-label*="중지"]'
+    ];
+    for (const sel of selectors) {
+      const btn = [...document.querySelectorAll(sel)].filter(isButtonEnabled).at(-1);
+      if (btn) return btn;
+    }
+    return null;
+  }
+
+  function findSendButton(cur) {
+    const badRe = /stop|cancel|abort|pause|attach|upload|file|image|photo|mic|voice|record|audio|live|menu|more|plus|add|copy|edit|close|search|deep|reason|think|중지|취소|정지|첨부|마이크|음성|추가|메뉴|복사|검색/;
+    const selectors = [
+      'button#composer-submit-button',
+      'button[data-testid="send-button"]',
+      'button[data-testid*="send" i]',
       'button.send-button',
       'button[aria-label*="프롬프트 보내기"]',
-      'button[aria-label*="Send message"]',
-      'button[data-testid="send-button"]',
-      'button[aria-label*="Send"]',
+      'button[aria-label*="send message" i]',
+      'button[aria-label*="send prompt" i]',
+      'button[aria-label*="send" i]',
+      'button[aria-label*="submit" i]',
       'button[aria-label*="전송"]',
       'button[aria-label*="보내기"]',
       'button[mattooltip*="보내기"]',
       'button[mattooltip*="전송"]',
-      'button[mattooltip*="Send"]',
-      'div[role="button"][aria-label*="Send"]',
+      'button[mattooltip*="send" i]',
+      'div[role="button"][aria-label*="send" i]',
       'div[role="button"][aria-label*="전송"]',
       'div[role="button"][aria-label*="보내기"]',
-      '[class*="send-button"]',
+      '[class*="send-button" i]',
+      '[class*="sendButton" i]',
       'button[type="submit"]'
     ];
     for (const sel of selectors) {
-      const btn = [...document.querySelectorAll(sel)]
+      let nodes;
+      try { nodes = [...document.querySelectorAll(sel)]; } catch { continue; }
+      const btn = nodes
         .filter((b) => {
           if (!isButtonEnabled(b)) return false;
-          const label = (b.getAttribute('aria-label') || b.getAttribute('title') || '').toLowerCase();
-          if (/stop|cancel|중지|취소/.test(label)) return false;
+          const label = (b.getAttribute('aria-label') || b.getAttribute('title') || b.getAttribute('mattooltip') || '').toLowerCase();
+          if (badRe.test(label)) return false;
           return true;
         })
         .at(-1);
       if (btn) return btn;
     }
 
-    const composer = cur?.closest('form, rich-textarea, [class*="input-area"], [class*="chat-input"], [class*="input"], [class*="composer"], [class*="editor"]') || cur?.parentElement?.parentElement?.parentElement;
+    const composer = cur?.closest('form, input-area-v2, rich-textarea, [class*="input-area"], [class*="chat-input"], [class*="input"], [class*="composer"], [class*="editor"]') || cur?.parentElement?.parentElement?.parentElement;
     if (composer) {
       const divBtns = [...composer.querySelectorAll('button, div[role="button"]')]
         .filter((b) => {
           if (!isButtonEnabled(b)) return false;
           const txt = (b.textContent || '').trim().toLowerCase();
-          // Allow icon-only buttons OR Material icon glyph names like "send" / "arrow_upward"
           if (txt.length > 0 && !/^(send|arrow_upward|north|publish|submit|전송|보내기)$/.test(txt)) return false;
           const label = (b.getAttribute('aria-label') || b.getAttribute('title') || b.getAttribute('mattooltip') || '').toLowerCase();
-          if (/attach|upload|stop|file|mic|voice|record|menu|more|plus|add|중지|첨부|마이크|음성|추가/.test(label)) return false;
+          if (badRe.test(label)) return false;
           return true;
         });
       return divBtns.at(-1) || null;
@@ -865,19 +892,51 @@
   }
 
   function clickButtonFully(btn) {
-    try { btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, isPrimary: true })); } catch {}
-    try { btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); } catch {}
-    try { btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, isPrimary: true })); } catch {}
-    try { btn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true })); } catch {}
+    try { btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, isPrimary: true })); } catch {}
+    try { btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, composed: true })); } catch {}
+    try { btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, composed: true, isPrimary: true })); } catch {}
+    try { btn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, composed: true })); } catch {}
     try { btn.click(); } catch {}
   }
 
-  function submitChatInput() {
+  function dispatchEnterKey(el, withCtrl = false) {
+    if (!el) return;
+    try { el.focus({ preventScroll: true }); } catch { try { el.focus(); } catch {} }
+    try {
+      if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+        const len = (el.value || '').length;
+        el.setSelectionRange(len, len);
+      } else {
+        const r = document.createRange();
+        r.selectNodeContents(el);
+        r.collapse(false);
+        const sel = window.getSelection();
+        if (sel) { sel.removeAllRanges(); sel.addRange(r); }
+      }
+    } catch {}
+    const evInit = {
+      key: 'Enter', code: 'Enter', keyCode: 13, which: 13, charCode: 13,
+      shiftKey: false, ctrlKey: !!withCtrl, metaKey: false, altKey: false,
+      bubbles: true, cancelable: true, composed: true
+    };
+    try { el.dispatchEvent(new KeyboardEvent('keydown', evInit)); } catch {}
+    try { el.dispatchEvent(new KeyboardEvent('keypress', evInit)); } catch {}
+    try { el.dispatchEvent(new KeyboardEvent('keyup', evInit)); } catch {}
+    if (!withCtrl) {
+      const form = el.closest?.('form');
+      if (form && typeof form.requestSubmit === 'function') {
+        try { form.requestSubmit(); } catch {}
+      }
+    }
+  }
+
+  function submitChatInput({ initialPrompt = false } = {}) {
     const ta = findChatInput();
     if (!ta) return false;
     const isGemini = host.includes('gemini');
+    const initialLen = normText(getInputText(ta)).length;
     let submitted = false;
-    let lastClickAt = 0;
+    let lastActionAt = 0;
     let obs = null;
     const timers = [];
 
@@ -889,59 +948,82 @@
 
     const hasInput = () => {
       const cur = findChatInput() || ta;
-      return normText(getInputText(cur)).length > 0;
+      const len = normText(getInputText(cur)).length;
+      if (len === 0) return false;
+      if (initialLen >= 40 && len < Math.min(20, initialLen * 0.2)) return false;
+      return true;
     };
 
-    const trySubmit = (allowEnter = false) => {
+    const runStep = (mode) => {
       if (submitted) return true;
       if (!hasInput()) { cleanup(); return true; }
-      if (Date.now() - lastClickAt < 550) return true;
       const cur = findChatInput() || ta;
-      // On Gemini (or whenever tab is in background), prefer clicking the real Send button first!
-      const btn = findSendButton(cur);
-      if (btn) {
-        lastClickAt = Date.now();
-        clickButtonFully(btn);
-        setTimeout(() => { if (!hasInput()) cleanup(); }, 100);
+      lastActionAt = Date.now();
+      if (mode === 'btn') {
+        const btn = findSendButton(cur);
+        if (btn) {
+          clickButtonFully(btn);
+          setTimeout(() => { if (!hasInput()) cleanup(); }, 120);
+          return true;
+        }
+        if (!isGemini) {
+          dispatchEnterKey(cur, false);
+          setTimeout(() => { if (!hasInput()) cleanup(); }, 120);
+        }
+        return false;
+      }
+      if (mode === 'enter') {
+        dispatchEnterKey(cur, false);
+        setTimeout(() => { if (!hasInput()) cleanup(); }, 120);
         return true;
       }
-      if (allowEnter && cur) {
-        lastClickAt = Date.now();
-        try { cur.focus({ preventScroll: true }); } catch {}
-        const evInit = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, shiftKey: false, bubbles: true, cancelable: true };
-        cur.dispatchEvent(new KeyboardEvent('keydown', evInit));
-        cur.dispatchEvent(new KeyboardEvent('keypress', evInit));
-        cur.dispatchEvent(new KeyboardEvent('keyup', evInit));
+      if (mode === 'both') {
+        const btn = findSendButton(cur);
+        if (btn) clickButtonFully(btn);
+        setTimeout(() => {
+          if (!submitted && hasInput()) {
+            dispatchEnterKey(findChatInput() || cur, false);
+          }
+        }, 120);
+        setTimeout(() => { if (!hasInput()) cleanup(); }, 260);
+        return true;
+      }
+      if (mode === 'ctrlEnter') {
+        dispatchEnterKey(cur, true);
+        const btn = findSendButton(cur);
+        if (btn) clickButtonFully(btn);
+        setTimeout(() => { if (!hasInput()) cleanup(); }, 150);
+        return true;
       }
       return false;
     };
 
-    // 1. Immediate attempt (next microtask after input events settle in Angular/React)
-    Promise.resolve().then(() => {
-      if (!trySubmit(!isGemini)) {
-        // Watch composer DOM so the exact moment Gemini swaps Mic -> Send button in background tab, we click it!
-        const scope = ta.closest('input-area-v2, .input-area-container, form, [class*="input-area"], [class*="composer"]') || ta.parentElement?.parentElement?.parentElement || document.body;
-        if (typeof MutationObserver !== 'undefined' && scope) {
-          obs = new MutationObserver(() => {
-            if (submitted || Date.now() - lastClickAt < 550) return;
-            if (!hasInput()) { cleanup(); return; }
-            const btn = findSendButton(findChatInput() || ta);
-            if (btn) {
-              lastClickAt = Date.now();
-              clickButtonFully(btn);
-              setTimeout(() => { if (!hasInput()) cleanup(); }, 120);
-            }
-          });
-          try { obs.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'class'] }); } catch {}
+    // Always watch composer DOM so the moment Send button enables/appears (Gemini/ChatGPT/Claude), we click it!
+    const scope = ta.closest('input-area-v2, .input-area-container, form, [class*="input-area"], [class*="composer"]') || ta.parentElement?.parentElement?.parentElement || document.body;
+    if (typeof MutationObserver !== 'undefined' && scope) {
+      obs = new MutationObserver(() => {
+        if (submitted || Date.now() - lastActionAt < 420) return;
+        if (!hasInput()) { cleanup(); return; }
+        const btn = findSendButton(findChatInput() || ta);
+        if (btn) {
+          lastActionAt = Date.now();
+          clickButtonFully(btn);
+          setTimeout(() => { if (!hasInput()) cleanup(); }, 120);
         }
-      }
-    });
-
-    // 2. Fallback retries (works reliably even under background tab timer throttling)
-    for (const ms of [120, 420, 950, 1700]) {
-      timers.push(setTimeout(() => { trySubmit(true); }, ms));
+      });
+      try { obs.observe(scope, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled', 'class'] }); } catch {}
     }
-    timers.push(setTimeout(cleanup, 3200));
+
+    // Staggered multi-strategy schedule: guarantees BOTH Send button click AND Enter key fire if input hasn't cleared!
+    // For the long initial prompt, wait 180ms first so React/ProseMirror/Quill finishes syncing the text before submitting.
+    const schedule = initialPrompt
+      ? [[180, 'btn'], [520, 'enter'], [980, 'both'], [1550, 'ctrlEnter'], [2300, 'both']]
+      : [[30, 'btn'], [320, 'enter'], [780, 'both'], [1450, 'ctrlEnter'], [2100, 'both']];
+
+    for (const [ms, mode] of schedule) {
+      timers.push(setTimeout(() => { runStep(mode); }, ms));
+    }
+    timers.push(setTimeout(cleanup, 3800));
     return true;
   }
 
@@ -994,21 +1076,30 @@
       sentFromMomo.add(clean);
       if (sentFromMomo.size > 100) sentFromMomo.delete(sentFromMomo.values().next().value);
     }
-    let attached = false;
-    if (image) attached = attachImageToChat(image, imageName);
-    const inserted = clean ? insertPromptIntoChat(clean) : true;
-    if (inserted || attached) {
-      if (attached) {
-        // Wait briefly for the web AI composer to finish ingesting the attached JPEG before clicking Send
-        setTimeout(() => { submitChatInput(); }, 750);
-        showToast('📷 모모 화면 캡처 → ' + source + ' 전송 중…', true);
-      } else {
-        submitChatInput();
-        showToast('🎙️ 모모 → ' + source + ' 전송됨', true);
+    const doDeliver = () => {
+      let attached = false;
+      if (image) attached = attachImageToChat(image, imageName);
+      const inserted = clean ? insertPromptIntoChat(clean) : true;
+      if (inserted || attached) {
+        if (attached) {
+          setTimeout(() => { submitChatInput(); }, 750);
+          showToast('📷 모모 화면 캡처 → ' + source + ' 전송 중…', true);
+        } else {
+          submitChatInput();
+          showToast('🎙️ 모모 → ' + source + ' 전송됨', true);
+        }
+        return true;
       }
+      return false;
+    };
+    // If the Web AI is currently streaming a previous reply (Stop button visible), interrupt it first so barge-in works smoothly!
+    const stopBtn = findStopButton();
+    if (stopBtn) {
+      clickButtonFully(stopBtn);
+      setTimeout(doDeliver, 280);
       return true;
     }
-    return false;
+    return doDeliver();
   }
 
   function sendMessageWithTimeout(msg, timeoutMs = 25000) {
@@ -1088,7 +1179,7 @@
       sentFromMomo.add(String(promptText).trim());
       const inserted = insertPromptIntoChat(promptText);
       if (inserted) {
-        submitChatInput();
+        submitChatInput({ initialPrompt: true });
         showToast('✨ 전체 아바타 제어 규칙을 입력하고 자동 전송했어요!', true);
       }
       sendResponse({ ok: true, inserted, submitted: inserted, source });

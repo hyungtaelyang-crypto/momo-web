@@ -25,9 +25,15 @@ function checkClothes(c){
  for(const k of ['topColor','bottomColor','shoeColor'])if(k in c)insist(typeof c[k]==='string'&&/^#[0-9a-fA-F]{6}$/.test(c[k]),'의상 색상은 #RRGGBB 형식으로 입력해 주세요.');
 }
 export function checkLook(patch) {
- only(patch,['shape','base','photo','color','eyes','hair','beard','hairDye','lipColor','clothes','glasses']);
+ only(patch,['shape','base','photo','color','eyes','hair','beard','hairDye','lipColor','clothes','glasses','voice','mood']);
  if('photo' in patch){
   insist(patch.photo===null||patch.photo===''||(typeof patch.photo==='string'&&/^my-[a-zA-Z0-9_-]{2,40}$/.test(patch.photo)),'잘못된 사진 얼굴 ID예요.');
+ }
+ if('voice' in patch){
+  insist(patch.voice===''||patch.voice===null||(typeof patch.voice==='string'&&patch.voice.length<=24),'지원하지 않는 목소리 형식이에요.');
+ }
+ if('mood' in patch){
+  insist(patch.mood===''||patch.mood===null||has(faces,patch.mood),'지원하지 않는 기본 인상이에요.');
  }
  if('glasses' in patch){
   const g=patch.glasses;
@@ -91,8 +97,15 @@ export function command(data,state) {
  if(face!==undefined){
   checkLook(face);
   const prevBase=next.current?.base;
+  const prevName=next.current?.name;
   next.current=mergeLook(next.current,face);
-  if((face.base&&face.base!==prevBase||!face.base)&&!selectFace&&!saveFaceAs&&!renameFace)delete next.current.name;
+  if(face.base&&face.base!==prevBase&&!selectFace&&!saveFaceAs&&!renameFace){
+   delete next.current.name;
+  }else if(prevName&&!selectFace&&!saveFaceAs&&!renameFace){
+   next.current.name=prevName;
+   const savedIdx=next.looks.findIndex(x=>x.name===prevName);
+   if(savedIdx>=0)next.looks=next.looks.map((x,i)=>i===savedIdx?{...next.current}:x);
+  }
  }
  if(saveFaceAs!==undefined){
   validateName(saveFaceAs);
