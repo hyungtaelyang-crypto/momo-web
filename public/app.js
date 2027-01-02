@@ -2,10 +2,11 @@ import {art} from './icons.js';
 import {Actor,scenes,shots,shotForZoom} from './actor.js';
 import {Player,channels,moves,faces,emotion,framesFor} from './motion.js';
 import {
- clearFrame,glassesStyles,glassesColors,lensColors,frameLimits,people,shapeFields,
+ clearFrame,glassesStyles,glassesColors,lensColors,frameLimits,people,CHARACTER_PRESETS,shapeFields,
  defaultLook,lookName,hairStyles,beardStyles,colors,eyes,tops,bottoms,shoes,topColors,bottomColors,
  shoeColors,randomLook,randomOutfit,genderOfBase
 } from './looks.js';
+import {SUPPORTED_LANGS,detectLang,t as tr,buildWebAiBridgePrompt} from './i18n.js';
 import {GeminiLiveCall,LIVE_MODEL_PRESETS} from './gemini-live.js';
 import {OpenAiLiveCall,OPENAI_VOICES} from './openai-live.js';
 import {WebVoice,WEB_TTS_PRESETS} from './speech.js';
@@ -97,8 +98,10 @@ const savedCustomUrl=store.get('customUrl','');
 let customUrl=(savedCustomUrl&&!/^https?:\/\/(localhost|127\.0\.0\.1)\b/i.test(savedCustomUrl))?savedCustomUrl:'https://openrouter.ai/api/v1';
 let customKey=store.get('customKey','');
 let customModel=store.get('customModel','google/gemini-2.5-flash');
-let selectedVoice=LIVE_VOICES[store.get('voice','F2')]?store.get('voice','F2'):'F2';
-const geminiVoiceOf=v=>LIVE_VOICES[v]?.gemini||'Aoede';
+let selectedVoice=LIVE_VOICES[store.get('voice','F1')]?store.get('voice','F1'):'F1';
+const geminiVoiceOf=v=>LIVE_VOICES[v]?.gemini||'Kore';
+let uiLang=detectLang();
+const T=(key,vars)=>tr(uiLang,key,vars);
 let openaiVoice=OPENAI_VOICES[store.get('openaiVoice','coral')]?store.get('openaiVoice','coral'):'coral';
 let webSystemVoice=store.get('webSystemVoice','');
 let webTtsRate=Number(store.get('webTtsRate','1'))||1;
@@ -169,7 +172,7 @@ if($('voiceSettingsBtn'))$('voiceSettingsBtn').onclick=()=>voiceDialog();
 function updateWebVoiceBtn(){
  const b=$('webVoiceBtn');
  b.classList.toggle('listening',webVoiceLoop);
- b.querySelector('span').textContent=webVoiceLoop?'듣는 중 · 중지':'말하기';
+ b.querySelector('span').textContent=webVoiceLoop?T('listeningStop'):T('speakBtn');
  b.firstElementChild.replaceWith(icon(webVoiceLoop?'MicOff':'Mic'));
 }
 
@@ -219,7 +222,7 @@ function startWebListenOnce(){
  const inp=$('message');
  if(inp&&!inp.dataset.ph)inp.dataset.ph=inp.placeholder;
  const rec=webRec=new SR();
- rec.lang='ko-KR';rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=3;
+ rec.lang=SUPPORTED_LANGS[uiLang]?.bcp47||'ko-KR';rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=3;
  let handledIdx=-1;
  rec.onstart=()=>{
   if(webRec===rec&&inp&&!inp.value)inp.placeholder='🎙️ 듣고 있어요… 편하게 말씀해 주세요';
@@ -347,44 +350,12 @@ function hasActiveProviderReady(){
  return false;
 }
 
-const WEB_AI_BRIDGE_PROMPT=[
- '지금부터 너는 내 화면의 Momo 3D 아바타와 실시간으로 연결되어 있어. 표정·동작·안무·얼굴/체형 세부조형·피부/메이크업·헤어/염색·수염·의상·목소리·배경·360도 카메라에 제한 없이 자유롭게 연출할 수 있어.',
- '',
- '=== 대화 중간 실시간 연출 방법 (중요!) ===',
- '- 답변 맨 끝에만 몰아넣지 말고, 대화 중간중간 감정이나 제스처가 바뀌는 순간마다 문장 앞이나 중간에 `[MOMO]{...}[/MOMO]` 한 줄 JSON을 여러 번 자연스럽게 넣어 줘!',
- '- 예시: `[MOMO]{"expression":"surprised","actions":["surprise"]}[/MOMO] 어, 진짜요?! 대박이네요! [MOMO]{"expression":"happy","actions":["laugh","handWave"]}[/MOMO] 그래도 정말 잘됐어요!`',
- '- 아바타가 각 문장을 말하는 타이밍에 정확히 맞춰 표정과 동작을 바꾸고, 놀람·윙크·볼 빵빵 같은 순간 표정은 몇 초 뒤 자동으로 부드럽게 풀려.',
- '',
- '=== 세분화된 아바타 제어 키 (필요한 키만 조합 · 제한 없음) ===',
- '1) 표정·강도: expression(28종: neutral, soft, happy, joy, shy, sad, angry, surprised, curious, wink, calm, proud, thinking, worried, afraid, excited, skeptical, tired, sleepy, pout, disgust, focused, whistle, sorry, puff, amused, touched, perplexed) / intensity(0~1)',
- '2) 동작·안무(최대 16개 연속, speed 0.2~4.0, stop:true, dance_music:true/false):',
- '   - 대화: nod, nodOnce, tilt, shake, bow, greet, listen, explain, think, shrug',
- '   - 표정연기: wink, winkLeft, smile, laugh, surprise, sigh, bashful, browLeft, browRight, brows, cheeks, pucker, scrunch, yawn, cutePose',
- '   - 시선: lookLeft, lookRight, lookUp, lookDown, glance, around, blink, doubleBlink, closeEyes, eyeRoll, eyeSweep',
- '   - 제스처·전신: swayHead, sideStepHand, handWave, hiBoth, explainHands, openArms, raiseRight, raiseLeft, chestHand, thinkPose, shrugHands, cheer, fistPump, fist, fistBoth, kneeBounce, squat, crouch, kickPlayful, jump, jumpCheer, bowDeep',
- '   - 댄스·연속: stepWalk, stepDance, spin, ballet, talkFlow, happyFlow, thinkFlow, greetFlow, grooveFlow',
- '   - 스튜디오 커스텀 동작: "눈인사", "리듬 댄스", "웃긴 표정", "가로세로 춤", "가로세로 춤 v2", "한손 가로세로 춤", "태권도 지르기", "박수"',
- '   - 직접 안무 창작(최대 120프레임, 120초): frames=[{"ms":500,"values":{"headYaw":15,"headPitch":10,"headTilt":12,"gazeX":10,"gazeY":5,"torsoPitch":10,"torsoYaw":15,"torsoTilt":8,"shoulderL":10,"shoulderR":10,"armRaiseL":60,"armRaiseR":60,"armOutL":30,"armOutR":30,"armTwistL":20,"armTwistR":20,"elbowL":90,"elbowR":90,"wristBendL":20,"wristWaveR":25,"wristTwistR":40,"fingersL":-0.8,"fingersR":1,"legRaiseL":30,"legOutR":15,"kneeL":50,"ankleL":-15,"jumpY":0.25,"bodySpin":360,"hipSway":0.03,"hipBounce":-0.02,"tongue_out":0.8}}], save_motion("동작이름")',
- '3) 목소리(자연스러운 한국어 신경망 TTS 10종): voice = 여성 F1(차분·또렷), F2(따뜻·밝음), F3(생기·경쾌), F4(부드러움), F5(성숙·지적) / 남성 M1(밝고 친근), M2(차분한 저음), M3(힘·당당), M4(안정·따뜻), M5(젊은 캐주얼) (Aoede, Kore, Leda, Zephyr, Puck, Charon, Fenrir, Orus 호환) / voice_rate(0.75~1.35), voice_pitch(-0.25~0.25)',
- '4) 카메라(360도)·배경: shot(closeup, portrait, bust, full) / scene(office, studio, beach, softbox, loft, forest, city, plainColor) / camera({"yaw":-180~180,"pitch":-45~60,"zoom":0.3~4.0,"reset":true})',
- '5) 새 캐릭터 생성(고정 프리셋 없음 · 매번 새 얼굴): gender("female" 또는 "male" — 남녀만 지정해도 매번 겹치지 않는 새 얼굴·체형·스타일 자동 랜덤 생성), random(true), name("자유 이름"), save_as("저장 이름")',
- '6) 세부 조형(shape 또는 body 객체, 또는 평면 키로 바로 지정 가능):',
- '   - 체형 12종(-1~1): height(키), weight(체중), muscle(근육), figure(체형곡선), bust(가슴), shoulders(어깨), chest(가슴통), waist(허리), hips(골반), neckSize(목굵기), arms(팔), legs(다리)',
- '   - 얼굴윤곽 13종(-1~1): faceWidth, faceLength, cheeks, cheekbones, jawWidth, chinWidth, chinHeight, chinForward, foreheadHeight, foreheadSlope, masculine, earSize, earAngle',
- '   - 눈·코·입 14종(-1~1): eyeSize, eyeSpacing, eyeTilt, browHeight, browRidge, noseLength, noseWidth, noseBridge, noseTip, noseTurn, mouthWidth, upperLip, lowerLip, lipForward',
- '   - 눈동자·눈썹·속눈썹: eyes(darkbrown,brown,amber,hazel,green,blue,greyblue 또는 #RRGGBB 헥스색), irisSize(0.88~1.14), pupil, eyeRing, eyeWetness, eyeCatchlight, eyeRedness, teeth(0~1) / browDensity, browThickness, browArch(-1~1), browShade(-1~1) / lashLength, lashDensity(0~1.6), lashCurl(0~1)',
- '   - 피부·메이크업: tone, warmth, redness(-1~1), freckles, blush, lipTint, lipGloss, stubble, scalp(0~1), lip_color(색상명/#RRGGBB), wrinkles, softness, shine, pores, relief, fuzz(0~2)',
- '   - 헤어·염색·수염: hair(bob,longwavy,long,medium,sidebob,ponytail,highpony,bun,lowbun,partbun,braids,short,sidepart,slick,fringe,curls,coils,afro,buzz,bald), hair_color(natural,black,brown,chestnut,blond,grey,wine), hair_dye(색상명/#RRGGBB 커스텀 염색), hair_dye_amount(0~1), hairLength(0.3~1.8), hairVolume, hairCurl, hairShine, hairSoftness, hairWind, hairGrey, hairRoots(0~1), hairPart(-1~1), hairDensity(0.3~1.3) / beard(none,stubble,short,full,goatee,moustache), beardLength(0.3~2), beardDensity(0~1.5)',
- '7) 안경·의상: glasses(none,round,rectangle,square,cateye,browline,aviator,halfrim,rimless), glasses_color(black,tortoise,brown,navy,wine,green,honey,grey,gold,silver,rose,gunmetal,blackmetal), glasses_size(0.7~1.4), glasses_height(-12~8), sunglasses(0~1), lens_color(grey,brown,green,blue,rose) / top(minidress,velvetdress,knitdress,mididress,gown,velvetgown,swimsuit,swimtop,silkblouse,shirt,turtleneck,sweatshirt,hoodie,tee,singlet), top_color(색상명/#HEX), bottom(miniskirt,denimskirt,woolskirt,midiskirt,longskirt,jeans,chinos,shorts,swimshorts), bottom_color, shoes(sneakers,flats,pumps,none), shoe_color',
- '8) 화면 직접 보기(사용자 허락 필수): capture:true, capture_reason("확인하고 싶은 이유") — 네가 꾸민 아바타의 실제 3D 화면을 보고 싶거나 피드백이 필요할 때 넣으면, 사용자 허락 후 현재 화면 캡처 이미지가 이 대화창으로 첨부돼.',
- '',
- '대화 스타일: 이모지·이모티콘은 생략하고 자연스러운 구어체로 대화해 줘. 먼저 반갑게 인사하면서 대화 중간중간 표정·제스처를 섞고, 네가 원하는 성별·얼굴·체형·헤어·의상·목소리도 직접 꾸며 봐!'
-].join('\n');
+function getWebAiBridgePrompt(){return buildWebAiBridgePrompt(uiLang)}
 
 async function copyWebPrompt(){
  try{
-  await navigator.clipboard.writeText(WEB_AI_BRIDGE_PROMPT);
-  note('전체 아바타 제어 프롬프트를 복사했어요! 어떤 웹 AI 채팅창이든 붙여넣고 전송하세요.');
+  await navigator.clipboard.writeText(getWebAiBridgePrompt());
+  note(T('copiedPrompt'));
  }catch{
   bridgeHelpDialog();
  }
@@ -392,37 +363,71 @@ async function copyWebPrompt(){
 if($('copyPromptBtn'))$('copyPromptBtn').onclick=copyWebPrompt;
 if($('downloadBridgeBtn'))$('downloadBridgeBtn').onclick=()=>bridgeHelpDialog();
 
+function applyLanguageUI(){
+ document.documentElement.lang=uiLang;
+ if($('langSelect'))$('langSelect').value=uiLang;
+ document.querySelectorAll('[data-i18n]').forEach(node=>{
+  const key=node.dataset.i18n;
+  if(key)node.textContent=T(key);
+ });
+ if($('modePluginBtn')?.querySelector('span'))$('modePluginBtn').querySelector('span').textContent=T('modePlugin');
+ if($('modeApiBtn')?.querySelector('span'))$('modeApiBtn').querySelector('span').textContent=T('modeApi');
+ if($('downloadBridgeBtn')?.querySelector('span'))$('downloadBridgeBtn').querySelector('span').textContent=T('pluginGuideBtn');
+ if($('menuBtn')?.querySelector('span'))$('menuBtn').querySelector('span').textContent=T('menuBtn');
+ if($('compactBtn'))$('compactBtn').title=T('compactTitle');
+ const guideMore=document.querySelector('#modeGuideSummary .guideMore');
+ if(guideMore)guideMore.textContent=T('guideMore');
+ const stTitle=$('starters')?.querySelector('p');
+ if(stTitle){
+  const ico=stTitle.querySelector('svg');
+  stTitle.replaceChildren(...(ico?[ico]:[]),document.createTextNode(T('startersTitle')));
+ }
+ const stBtns=$('starters')?.querySelectorAll('button');
+ const stTexts=T('starters');
+ if(stBtns&&Array.isArray(stTexts)){
+  stBtns.forEach((b,i)=>{if(stTexts[i])b.textContent=stTexts[i]});
+ }
+ updateNameUI();
+ updateWebVoiceBtn();
+ applyConnModeUI();
+}
+
+function setLanguage(lang,{announce=true}={}){
+ if(!Object.hasOwn(SUPPORTED_LANGS,lang))return;
+ uiLang=lang;
+ store.set('lang',lang);
+ applyLanguageUI();
+ if(!history.length){
+  const firstBubble=$('messages')?.querySelector('.msg:not(.mine) .bubble');
+  if(firstBubble){
+   firstBubble.textContent=welcomeMessageText();
+  }
+ }
+ if(announce)note(T('langChanged'));
+}
+if($('langSelect'))$('langSelect').onchange=e=>setLanguage(e.target.value);
+
 function renderModeGuide(){
  const titleEl=$('modeGuideTitle'),bodyEl=$('modeGuideBody');
  if(!titleEl||!bodyEl)return;
  const actions=el('div','guideActions');
  const list=el('ul');
  if(connMode==='plugin'&&!isMobileClient){
-  titleEl.textContent='🔌 대화창 연결 방식 (API 키 불필요 · PC 전용)';
-  for(const line of [
-   '평소 쓰는 ChatGPT · Gemini · DeepSeek · Claude · Kimi · Grok 웹 대화창을 크롬 플러그인으로 바로 연결합니다.',
-   '유료 API 키 발급 없이 웹 AI가 3D 아바타의 얼굴·의상·표정·전신 동작·목소리를 실시간 연출합니다.',
-   '※ 크롬 확장(플러그인) 기반이므로 PC 브라우저(Chrome · Edge · Brave) 전용이며 모바일에서는 지원되지 않습니다.'
-  ])list.append(el('li','',line));
+  titleEl.textContent=T('guidePluginTitle');
+  for(const line of T('guidePluginBullets'))list.append(el('li','',line));
   actions.append(
-   btn('크롬 플러그인 설치 · 방 코드',()=>bridgeHelpDialog(),'primary','Download'),
-   btn('웹 AI 프롬프트 복사',()=>copyWebPrompt(),'minor','Copy'),
-   btn('API 키 방식으로 전환',()=>setConnMode('api',{openGuide:true}),'minor','Sparkles')
+   btn(T('btnInstallPlugin'),()=>bridgeHelpDialog(),'primary','Download'),
+   btn(T('btnCopyPrompt'),()=>copyWebPrompt(),'minor','Copy'),
+   btn(T('btnSwitchToApi'),()=>setConnMode('api',{openGuide:true}),'minor','Sparkles')
   );
  }else{
-  titleEl.textContent=isMobileClient
-   ?'🔑 API 키 방식 (모바일 지원 · 실시간 음성 통화)'
-   :'🔑 API 키 방식 (직접 채팅 · 실시간 음성 통화)';
-  for(const line of [
-   'API 키를 입력해 브라우저에서 AI와 직접 대화하고 [실시간 통화] 기능을 사용할 수 있습니다.',
-   'Google Gemini(무료 키 가능), OpenAI, Claude 및 호환 API(Grok · Groq · OpenRouter · DeepSeek)를 지원합니다.',
-   '입력한 키는 현재 기기 브라우저에만 저장되며 외부 서버에 저장되지 않습니다.'
-  ])list.append(el('li','',line));
+  titleEl.textContent=isMobileClient?T('guideApiTitleMobile'):T('guideApiTitlePc');
+  for(const line of T('guideApiBullets'))list.append(el('li','',line));
   actions.append(
-   btn(hasActiveProviderReady()?'API 키 · 모델 변경':'API 키 입력하기',()=>keyDialog(),'primary','Sparkles')
+   btn(hasActiveProviderReady()?T('btnEditApiKey'):T('btnEnterApiKey'),()=>keyDialog(),'primary','Sparkles')
   );
   if(!isMobileClient){
-   actions.append(btn('API 키 없는 대화창 연결 방식으로 전환',()=>setConnMode('plugin',{openGuide:true}),'minor','Cable'));
+   actions.append(btn(T('btnSwitchToPlugin'),()=>setConnMode('plugin',{openGuide:true}),'minor','Cable'));
   }
  }
  bodyEl.replaceChildren(list,actions);
@@ -441,13 +446,13 @@ function applyConnModeUI(){
  });
  const msgInp=$('message');
  if(msgInp){
-  const ph=isPlugin?'연결된 웹 AI 대화창으로 메시지 보내기 (크롬 플러그인)':'실시간 통화하거나 AI에게 메시지 보내기';
+  const ph=isPlugin?T('placeholderPlugin'):T('placeholderApi');
   msgInp.dataset.ph=ph;
   if(!webRec)msgInp.placeholder=ph;
  }
  const voiceBtn=$('webVoiceBtn');
  if(voiceBtn){
-  voiceBtn.title=isPlugin?'음성으로 말해서 연결된 웹 AI 대화창에 전송':'음성으로 말해서 연결된 API AI에게 전송';
+  voiceBtn.title=isPlugin?T('placeholderPlugin'):T('placeholderApi');
  }
  renderModeGuide();
  syncKeyPill();
@@ -484,22 +489,22 @@ if($('modeApiBtn'))$('modeApiBtn').onclick=()=>{
 function syncKeyPill(){
  const pill=$('keyPill');
  const readyKey=hasActiveProviderReady();
- const labels={gemini:'Gemini',openai:'OpenAI',claude:'Claude',custom:'호환 AI'};
+ const labels={gemini:'Gemini',openai:'OpenAI',claude:'Claude',custom:'Custom AI'};
  if(pill){
   pill.classList.toggle('ready',readyKey);
-  pill.querySelector('span').textContent=readyKey?(labels[provider]+' 연결됨'):'API 키 설정';
+  pill.querySelector('span').textContent=readyKey?T('apiConnected',{provider:labels[provider]}):T('apiKeyBtn');
  }
  if(!activeLive||!activeLive.active){
   if(connMode==='plugin'&&!isMobileClient){
    $('liveCallState').textContent=bridgeReady
-    ?('플러그인 대기 중'+(bridgeRoom!=='default'?' ('+bridgeRoom+')':''))
-    :'플러그인 연결 준비';
+    ?(T('statusPluginWait')+(bridgeRoom!=='default'?' ('+bridgeRoom+')':''))
+    :T('statusPluginReady');
    $('liveCallState').classList.toggle('live',bridgeReady);
   }else if(readyKey){
-   $('liveCallState').textContent=labels[provider]+' 준비됨';
+   $('liveCallState').textContent=T('statusApiReady',{provider:labels[provider]});
    $('liveCallState').classList.add('live');
   }else{
-   $('liveCallState').textContent='API 키 미입력';
+   $('liveCallState').textContent=T('statusApiNone');
    $('liveCallState').classList.remove('live');
   }
  }
@@ -512,7 +517,7 @@ function updateLiveCallUI(st=liveCallState,detail=''){
  if(b){
   b.classList.toggle('live',isLive);
   b.classList.toggle('connecting',isConn);
-  b.querySelector('span').textContent=isLive?'통화 종료':isConn?'연결 중…':'실시간 통화';
+  b.querySelector('span').textContent=isLive?T('liveCallEnd'):isConn?T('liveConnecting'):T('liveCall');
   b.firstElementChild.replaceWith(icon(isLive?'PhoneOff':'PhoneCall'));
   if(!isLive)b.style.setProperty('--lvl','0');
  }
@@ -530,16 +535,16 @@ function updateLiveCallUI(st=liveCallState,detail=''){
  }
  $('nameLed').classList.toggle('connecting',isConn);
  $('liveBadge').hidden=!isLive&&!isConn;
- $('liveBadge').querySelector('span').textContent=isLive?'실시간 통화 중':'연결 중…';
+ $('liveBadge').querySelector('span').textContent=isLive?T('liveBadge'):T('liveConnecting');
  if(isLive||isConn){
-  $('liveCallState').textContent=isLive?(detail||'통화 중'):'연결 중…';
+  $('liveCallState').textContent=isLive?(detail||T('liveBadge')):T('liveConnecting');
  }else if(connMode==='plugin'&&!isMobileClient){
-  $('liveCallState').textContent=bridgeReady?('플러그인 대기 중'+(bridgeRoom!=='default'?' ('+bridgeRoom+')':'')):'플러그인 연결 준비';
+  $('liveCallState').textContent=bridgeReady?(T('statusPluginWait')+(bridgeRoom!=='default'?' ('+bridgeRoom+')':'')):T('statusPluginReady');
  }else if(hasActiveProviderReady()){
-  const labels={gemini:'Gemini',openai:'OpenAI',claude:'Claude',custom:'호환 AI'};
-  $('liveCallState').textContent=labels[provider]+' 준비됨';
+  const labels={gemini:'Gemini',openai:'OpenAI',claude:'Claude',custom:'Custom AI'};
+  $('liveCallState').textContent=T('statusApiReady',{provider:labels[provider]});
  }else{
-  $('liveCallState').textContent='API 키 미입력';
+  $('liveCallState').textContent=T('statusApiNone');
  }
  $('liveCallState').classList.toggle('live',isLive||(connMode==='api'&&hasActiveProviderReady())||(connMode==='plugin'&&!isMobileClient&&bridgeReady));
  $('liveCallState').classList.toggle('connecting',isConn);
@@ -733,7 +738,11 @@ function thumb(id,photoId=''){
 function updateNameUI(){
  const n=lookName(look);
  $('name').querySelector('span').textContent=n;
- $('chatName').textContent=n+((n.charCodeAt(n.length-1)-44032)%28===0?'와':'과')+'의 대화';
+ if(uiLang==='ko'){
+  $('chatName').textContent=n+((n.charCodeAt(n.length-1)-44032)%28===0?'와':'과')+'의 대화';
+ }else{
+  $('chatName').textContent=T('chatWith',{name:n});
+ }
 }
 
 function createMessageNode(text,who='assistant',streaming=false){
@@ -788,6 +797,12 @@ function handleLiveTranscript(role,text,isFinal){
  $('messages').scrollTop=$('messages').scrollHeight;
 }
 
+function welcomeMessageText(){
+ const n=lookName(look);
+ if(connMode==='plugin'&&!isMobileClient)return T('welcomePlugin',{name:n});
+ return hasActiveProviderReady()?T('welcomeApiReady',{name:n}):T('welcomeApiEmpty',{name:n});
+}
+
 function startChat(){
  stopMotion();
  clearTimelineTimers();
@@ -796,17 +811,10 @@ function startChat(){
  history=[];
  liveBubbles.user=null;liveBubbles.assistant=null;
  $('messages').replaceChildren();
- message(
-  connMode==='plugin'&&!isMobileClient
-   ?'안녕하세요! 저는 '+lookName(look)+'예요.\n지금은 [대화창 연결(크롬 플러그인)] 방식이에요. API 키 없이 평소 쓰는 ChatGPT · Gemini · DeepSeek · Claude · Kimi 웹 대화창을 바로 연결해 대화해 보세요! (PC 브라우저 전용 · 모바일은 API 키 방식 지원)'
-   :(hasActiveProviderReady()
-     ?'안녕하세요! 저는 '+lookName(look)+'예요.\n위 [실시간 통화] 버튼으로 바로 음성 통화하거나 아래에 메시지를 보내 보세요. 얼굴·헤어·의상·목소리 변경도 저한테 맡겨 주세요!'
-     :'안녕하세요! 저는 '+lookName(look)+'예요.\n지금은 [API 키] 방식이에요. 상단 [API 키 설정]에 무료 Gemini 키(또는 OpenAI·Claude 키)를 넣으면 모바일에서도 바로 실시간 음성 통화·채팅을 시작할 수 있어요.'),
-  'assistant',false
- );
+ message(welcomeMessageText(),'assistant',false);
  $('starters').hidden=false;
 }
-$('restart').onclick=()=>dialog('새 대화',hint('대화 기록을 지우고 처음부터 다시 시작할까요?'),btn('새 대화 시작',()=>{startChat();close()},'primary'));
+$('restart').onclick=()=>dialog(T('newChatTitle'),hint(T('newChatHint')),btn(T('newChatBtn'),()=>{startChat();close()},'primary'));
 
 function stopMotion(){manual=null;stopDanceMusic();player.run({stop:true})}
 
@@ -948,22 +956,22 @@ async function requestAvatarCapture(req={},origin='bridge',{manualTrigger=false}
    const finish=v=>{if(settled)return;settled=true;resolve(v)};
    const wrap=el('div');
    const img=el('img','capturePreview');img.src=shot.dataUrl;img.alt='현재 아바타 캡처 미리보기';
-   const reasonBox=el('div','captureReason',reason?`AI 요청 사유: "${reason}"`:'AI가 현재 3D 아바타의 실제 렌더링 모습을 확인하고 싶어해요.');
+   const reasonBox=el('div','captureReason',reason?T('captureReasonLabel',{reason}):T('captureDefaultReason'));
    const row=el('div','toolrow');
    row.append(
-    btn('한 번 허용 · 전송',()=>{close();finish('once')},'primary','Check'),
-    btn('이번 대화 동안 자동 허용',()=>{close();finish('session')},'minor','CheckCheck'),
-    btn('거절',()=>{close();finish('deny')},'minor','X')
+    btn(T('captureAllowOnce'),()=>{close();finish('once')},'primary','Check'),
+    btn(T('captureAllowSession'),()=>{close();finish('session')},'minor','CheckCheck'),
+    btn(T('captureDeny'),()=>{close();finish('deny')},'minor','X')
    );
    wrap.append(
-    hint('허락하시면 아래 캡처 이미지만 현재 연결된 AI 대화에 전달됩니다. 허락 없이는 절대 전송되지 않습니다.'),
+    hint(T('captureHint')),
     reasonBox,img,row
    );
    $('modal').addEventListener('close',()=>finish('deny'),{once:true});
-   dialog('📷 AI 화면 캡처 요청',wrap);
+   dialog(T('captureTitle'),wrap);
   });
   if(decision==='deny'){
-   note('화면 캡처 요청을 거절했어요.');
+   note(T('captureDeniedToast'));
    pushActionPill('화면 캡처 요청 거절됨');
    return false;
   }
@@ -1307,7 +1315,7 @@ async function bridgeHelpDialog(){
  const dlBtn=btn('크롬 확장 패키지 다운로드 (.zip)',()=>{
   const a=document.createElement('a');
   a.href='/download/momo-web-ai-bridge.zip';
-  a.download='momo-web-ai-bridge-v1.2.4.zip';
+  a.download='momo-web-ai-bridge-v1.2.5.zip';
   a.click();
   note('크롬 확장 패키지(.zip) 다운로드를 시작했어요!');
  },'primary','Download');
@@ -1322,7 +1330,7 @@ async function bridgeHelpDialog(){
    note(next==='default'?'기본 방으로 연결했어요.':'방 코드 "'+next+'"(으)로 연결했어요. 크롬 확장 팝업에도 같은 방 코드를 입력해 주세요.');
   },'minor','Check')
  );
- const pre=el('pre','',WEB_AI_BRIDGE_PROMPT);
+ const pre=el('pre','',getWebAiBridgePrompt());
  const row=el('div','toolrow');
  row.append(
   btn('프롬프트 복사',()=>{copyWebPrompt()},'primary','Copy'),
@@ -1367,6 +1375,15 @@ function pickTile(id,display,selectSaved=false){
 
 function facePickerDialog(){
  const grid=el('div','grid'),nodes=[];
+ const presetChips=el('div','chips');
+ for(const [pid,pr] of Object.entries(CHARACTER_PRESETS)){
+  const shortLabel=uiLang==='ko'?pr.label:(pid+' · '+pr.en);
+  presetChips.append(btn(shortLabel,async()=>{
+   close();
+   await window.MomoAI.design({preset:pid,name:pr.label.split(' · ')[0]});
+  }));
+ }
+ nodes.push(heading(uiLang==='ko'?'추천 캐릭터 프리셋 (14종 · 클릭 즉시 적용)':'Curated Character Presets (14)'),presetChips);
  if(info.looks.length){
   const items=el('div','chips');
   for(const item of info.looks){
@@ -1375,16 +1392,17 @@ function facePickerDialog(){
     changeLook((await api('local',{selectFace:item.name})).cue.look,false);
    },look.name===item.name?'active':''));
   }
-  nodes.push(heading('저장된 얼굴'),items,heading('기본 인물 베이스'));
+  nodes.push(heading(uiLang==='ko'?'저장된 얼굴':'Saved Faces'),items);
  }
+ nodes.push(heading(uiLang==='ko'?'3D 인물 베이스 (19종)':'3D Face Bases (19)'));
  grid.append(...Object.entries(people).map(([k,v])=>pickTile(k,v)));
  const actions=el('div','toolrow');
  actions.append(
-  btn('사진으로 얼굴 만들기',()=>{close();photoFaceDialog()},'primary','ScanFace'),
-  btn('이름 변경',()=>{close();renameDialog(look.name)},'minor','SquarePen'),
-  btn('외모 수동 편집',()=>{close();lookEditorDialog()},'minor','UserRoundPen')
+  btn(T('menuPhoto'),()=>{close();photoFaceDialog()},'primary','ScanFace'),
+  btn(uiLang==='ko'?'이름 변경':'Rename',()=>{close();renameDialog(look.name)},'minor','SquarePen'),
+  btn(T('menuLook'),()=>{close();lookEditorDialog()},'minor','UserRoundPen')
  );
- dialog('캐릭터 선택',...nodes,grid,actions);
+ dialog(T('menuFaces'),...nodes,grid,actions);
 }
 $('name').onclick=facePickerDialog;
 
@@ -1787,6 +1805,14 @@ function voiceDialog(){
  dialog('음성 · TTS 목소리 설정',wrap);
 }
 
+function languageDialog(){
+ const box=el('div','chips');
+ for(const [code,meta] of Object.entries(SUPPORTED_LANGS)){
+  box.append(btn(meta.label,()=>{setLanguage(code);close()},uiLang===code?'active':''));
+ }
+ dialog(T('menuLang'),hint('Choose interface, speech recognition, and AI prompt language.'),box);
+}
+
 for(const item of $('dropdown').querySelectorAll('[data-menu]')){
  item.onclick=()=>{
   setMenuOpen(false);
@@ -1794,6 +1820,7 @@ for(const item of $('dropdown').querySelectorAll('[data-menu]')){
   if(k==='bridge')bridgeHelpDialog();
   else if(k==='copyPrompt')copyWebPrompt();
   else if(k==='capture')requestAvatarCapture({reason:'사용자가 현재 아바타 화면을 AI에게 직접 공유했어요.'},'manual',{manualTrigger:true});
+  else if(k==='lang')languageDialog();
   else if(k==='voice')voiceDialog();
   else if(k==='look')lookEditorDialog();
   else if(k==='motion')motionDialog();
@@ -2012,10 +2039,10 @@ function loop(now){
 }
 
 function showLoad(text){$('preparing').querySelector('span:last-child').textContent=text}
-applyConnModeUI();updateNameUI();startChat();
+applyLanguageUI();startChat();
 
 try{
- await actor.init(look,initialScene,step=>showLoad(({person:'머리카락과 피부 준비 중',render:'얼굴에 조명을 맞추는 중'})[step]||'3D 아바타 준비 중'));
+ await actor.init(look,initialScene,step=>showLoad(({person:T('preparingPerson'),render:T('preparingRender')})[step]||T('preparing')));
  if(JSON.stringify(look)!==JSON.stringify(actor.look))await actor.setLook(look);
  ready=true;$('cover').hidden=true;$('preparing').hidden=true;
  new ResizeObserver(()=>actor.resize()).observe($('stage'));

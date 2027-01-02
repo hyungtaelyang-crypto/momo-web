@@ -58,19 +58,19 @@ function getCachedCompressed(target, mtimeMs, size, enc) {
   return buf;
 }
 
-// === Cloud Neural Korean TTS (10 distinct presets: F1-F5, M1-M5) ===
+// === Cloud Neural Multilingual TTS (10 natural presets: F1-F5, M1-M5; gentle pitch, native multilingual routing) ===
 const NEURAL_VOICES = ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5'];
 const EDGE_VOICE_MAP = {
-  F1: { name: 'ko-KR-SunHiNeural', pitch: '+0Hz', rateDelta: 0 },
-  F2: { name: 'ko-KR-SunHiNeural', pitch: '+24Hz', rateDelta: 5 },
-  F3: { name: 'en-US-AvaMultilingualNeural', pitch: '+10Hz', rateDelta: 4, fallback: 'ko-KR-SunHiNeural' },
-  F4: { name: 'en-US-EmmaMultilingualNeural', pitch: '-4Hz', rateDelta: -3, fallback: 'ko-KR-SunHiNeural' },
-  F5: { name: 'ko-KR-SunHiNeural', pitch: '-28Hz', rateDelta: -6 },
-  M1: { name: 'ko-KR-InJoonNeural', pitch: '+16Hz', rateDelta: 4 },
-  M2: { name: 'ko-KR-InJoonNeural', pitch: '-22Hz', rateDelta: -6 },
-  M3: { name: 'en-US-BrianMultilingualNeural', pitch: '-8Hz', rateDelta: 0, fallback: 'ko-KR-InJoonNeural' },
-  M4: { name: 'ko-KR-InJoonNeural', pitch: '-4Hz', rateDelta: -2 },
-  M5: { name: 'en-US-BrianMultilingualNeural', pitch: '+18Hz', rateDelta: 6, fallback: 'ko-KR-InJoonNeural' }
+  F1: { name: 'ko-KR-SunHiNeural', multi: 'en-US-AvaMultilingualNeural', pitch: '+0Hz', rateDelta: 0 },
+  F2: { name: 'en-US-AvaMultilingualNeural', multi: 'en-US-AvaMultilingualNeural', pitch: '+0Hz', rateDelta: 2, fallback: 'ko-KR-SunHiNeural' },
+  F3: { name: 'ko-KR-SunHiNeural', multi: 'en-US-AvaMultilingualNeural', pitch: '+8Hz', rateDelta: 4 },
+  F4: { name: 'en-US-EmmaMultilingualNeural', multi: 'en-US-EmmaMultilingualNeural', pitch: '-2Hz', rateDelta: -2, fallback: 'ko-KR-SunHiNeural' },
+  F5: { name: 'ko-KR-SunHiNeural', multi: 'en-US-EmmaMultilingualNeural', pitch: '-8Hz', rateDelta: -4 },
+  M1: { name: 'ko-KR-InJoonNeural', multi: 'en-US-AndrewMultilingualNeural', pitch: '+0Hz', rateDelta: 0 },
+  M2: { name: 'ko-KR-HyunsuMultilingualNeural', multi: 'en-US-BrianMultilingualNeural', pitch: '+0Hz', rateDelta: -2, fallback: 'ko-KR-InJoonNeural' },
+  M3: { name: 'en-US-AndrewMultilingualNeural', multi: 'en-US-AndrewMultilingualNeural', pitch: '+0Hz', rateDelta: 0, fallback: 'ko-KR-InJoonNeural' },
+  M4: { name: 'en-US-BrianMultilingualNeural', multi: 'en-US-BrianMultilingualNeural', pitch: '-2Hz', rateDelta: -2, fallback: 'ko-KR-InJoonNeural' },
+  M5: { name: 'ko-KR-InJoonNeural', multi: 'en-US-AndrewMultilingualNeural', pitch: '+6Hz', rateDelta: 3 }
 };
 
 async function runEdgeVoice(voiceName, text, rateStr, pitchStr) {
@@ -88,13 +88,16 @@ async function runEdgeVoice(voiceName, text, rateStr, pitchStr) {
 }
 
 async function synthesizeEdge(text, voice, rate) {
-  const profile = EDGE_VOICE_MAP[voice] || EDGE_VOICE_MAP.F2;
-  const pct = Math.max(-25, Math.min(35, Math.round((Math.min(1.25, Math.max(0.8, rate)) - 1) * 100) + profile.rateDelta));
+  const profile = EDGE_VOICE_MAP[voice] || EDGE_VOICE_MAP.F1;
+  const hasHangul = /[가-힣]/.test(text);
+  const pct = Math.max(-20, Math.min(30, Math.round((Math.min(1.25, Math.max(0.8, rate)) - 1) * 100) + profile.rateDelta));
   const rateStr = (pct >= 0 ? '+' : '') + pct + '%';
-  const candidates = [...new Set([profile.name, profile.fallback, 'ko-KR-SunHiNeural'].filter(Boolean))];
+  const primary = hasHangul ? profile.name : (profile.multi || profile.name);
+  const pitch = hasHangul ? profile.pitch : '+0Hz';
+  const candidates = [...new Set([primary, profile.multi, profile.fallback, 'en-US-AvaMultilingualNeural', 'ko-KR-SunHiNeural'].filter(Boolean))];
   for (const name of candidates) {
     try {
-      const buf = await runEdgeVoice(name, text, rateStr, profile.pitch);
+      const buf = await runEdgeVoice(name, text, rateStr, pitch);
       if (buf.length > 256) return { buf, type: 'audio/mpeg' };
     } catch {}
   }

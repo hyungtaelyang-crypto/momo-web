@@ -118,6 +118,116 @@ export function randomLook(base){
 }
 export const FEMALE_BASES=['mei','clara','freya','anjali','rosa','ingrid','helen','ellen','ruth'];
 export const MALE_BASES=['nico','isaac','tomas','joel','marco','samuel','paul','kenji','walter','frank'];
+export const BASE_CATALOG={
+ mei:'여성·27·동아시아',clara:'여성·26·서양',freya:'여성·28·북유럽',ingrid:'여성·31·북유럽',
+ anjali:'여성·34·남아시아',helen:'여성·42·성숙',rosa:'여성·53·라틴중년',ellen:'여성·66·시니어',ruth:'여성·72·시니어',
+ isaac:'남성·29·애슬레틱',nico:'남성·30·젊은남성',joel:'남성·36·깔끔',marco:'남성·43·지중해풍',
+ tomas:'남성·46·중년',paul:'남성·57·중년',samuel:'남성·64·시니어',frank:'남성·68·시니어',walter:'남성·71·시니어',kenji:'남성·73·동아시아시니어'
+};
+export const CHARACTER_PRESETS={
+ seoyeon:{
+  label:'서연 · 청순 20대 동아시아',en:'Seoyeon (20s East Asian, soft cute)',gender:'female',base:'mei',
+  hair:'longwavy',color:'black',eyes:'darkbrown',voice:'F1',
+  shape:{eyeSize:.20,eyeTilt:.06,faceWidth:-.08,cheeks:.12,jawWidth:-.16,chinWidth:-.10,upperLip:.08,lowerLip:.08,lipTint:.26,lipGloss:.26,blush:.14,softness:1.12,wrinkles:.14,hairLength:1.25,hairShine:.84,hairVolume:.58},
+  glasses:{...clearFrame},
+  clothes:{top:'silkblouse',topColor:'#f5ebd6',bottom:'miniskirt',bottomColor:'#1b1b1d',shoes:'flats',shoeColor:'#1d1d1f'}
+ },
+ yujin:{
+  label:'유진 · 시크 단발 도시형',en:'Yujin (Chic bob, urban East Asian)',gender:'female',base:'mei',
+  hair:'sidebob',color:'chestnut',eyes:'darkbrown',voice:'F5',
+  shape:{eyeSize:.14,eyeTilt:.14,faceWidth:-.10,cheekbones:.16,jawWidth:-.14,chinWidth:-.12,noseBridge:.16,noseWidth:-.08,lipTint:.28,lipGloss:.22,softness:1.06,wrinkles:.16,hairLength:.95,hairShine:.82},
+  glasses:{...clearFrame},
+  clothes:{top:'turtleneck',topColor:'#1b1b1d',bottom:'woolskirt',bottomColor:'#5e2430',shoes:'pumps',shoeColor:'#1d1d1f'}
+ },
+ chloe:{
+  label:'클로이 · 밝은 20대 서양 캠퍼스',en:'Chloe (20s Western blonde, lively)',gender:'female',base:'clara',
+  hair:'ponytail',color:'blond',eyes:'blue',voice:'F3',
+  shape:{eyeSize:.18,faceWidth:-.06,cheeks:.14,jawWidth:-.12,chinWidth:-.08,lipTint:.22,lipGloss:.24,blush:.14,freckles:.14,softness:1.12,wrinkles:.10,hairVolume:.62,hairShine:.80},
+  glasses:{...clearFrame},
+  clothes:{top:'hoodie',topColor:'#9aa8e8',bottom:'jeans',bottomColor:'#5a7290',shoes:'sneakers',shoeColor:'#eeeeea'}
+ },
+ aria:{
+  label:'아리아 · 화려한 파티 글램',en:'Aria (Glamorous party dress, wavy)',gender:'female',base:'freya',
+  hair:'longwavy',color:'wine',hairDye:'#8e3b8e',eyes:'green',voice:'F2',
+  shape:{eyeSize:.24,eyeTilt:.10,faceWidth:-.08,cheekbones:.14,jawWidth:-.18,chinWidth:-.12,upperLip:.14,lowerLip:.12,lipTint:.36,lipGloss:.34,blush:.15,softness:1.12,wrinkles:.14,hairLength:1.35,hairVolume:.70,hairShine:.88,hairDyeAmount:.48,hips:.26,waist:-.22,bust:.28},
+  glasses:{...clearFrame},
+  clothes:{top:'velvetdress',topColor:'#5e2430',bottom:'miniskirt',bottomColor:'#1b1b1d',shoes:'pumps',shoeColor:'#1d1d1f'}
+ },
+ elena:{
+  label:'엘레나 · 북유럽 모던 은발',en:'Elena (Nordic silver-grey bob, modern)',gender:'female',base:'ingrid',
+  hair:'sidebob',color:'grey',eyes:'greyblue',voice:'F4',
+  shape:{eyeSize:.16,eyeTilt:.08,faceWidth:-.08,jawWidth:-.12,chinWidth:-.10,noseBridge:.12,tone:.10,warmth:-.08,lipTint:.18,lipGloss:.22,blush:.08,softness:1.08,wrinkles:.22,hairLength:1.0,hairSoftness:.84,hairShine:.84},
+  glasses:{...clearFrame},
+  clothes:{top:'shirt',topColor:'#f1f1ee',bottom:'chinos',bottomColor:'#28303f',shoes:'flats',shoeColor:'#1d1d1f'}
+ },
+ maya:{
+  label:'마야 · 따뜻한 남아시아 감성',en:'Maya (Warm South Asian, braids)',gender:'female',base:'anjali',
+  hair:'braids',color:'black',eyes:'darkbrown',voice:'F4',
+  shape:{eyeSize:.18,cheeks:.10,cheekbones:.12,jawWidth:-.08,upperLip:.12,lowerLip:.12,lipTint:.24,lipGloss:.20,blush:.10,warmth:.12,softness:1.08,wrinkles:.18,hairShine:.82},
+  glasses:{...clearFrame},
+  clothes:{top:'mididress',topColor:'#0f766e',bottom:'longskirt',bottomColor:'#1b1b1d',shoes:'flats',shoeColor:'#d4a017'}
+ },
+ claire:{
+  label:'클레어 · 우아한 40대 커리어우먼',en:'Claire (40s elegant career woman)',gender:'female',base:'helen',
+  hair:'lowbun',color:'chestnut',eyes:'hazel',voice:'F5',
+  shape:{eyeSize:.10,cheekbones:.18,jawWidth:-.06,noseBridge:.14,lipTint:.26,lipGloss:.20,blush:.08,softness:1.02,wrinkles:.34},
+  glasses:{...clearFrame,style:'cateye',color:'tortoise'},
+  clothes:{top:'silkblouse',topColor:'#28324a',bottom:'longskirt',bottomColor:'#f5ebd6',shoes:'pumps',shoeColor:'#1d1d1f'}
+ },
+ sofia:{
+  label:'소피아 · 활기찬 라틴 캐주얼',en:'Sofia (Vibrant curls, warm casual)',gender:'female',base:'rosa',
+  hair:'curls',color:'brown',eyes:'brown',voice:'F2',
+  shape:{eyeSize:.12,cheeks:.12,lipTint:.26,lipGloss:.22,warmth:.12,blush:.12,softness:1.04,wrinkles:.42,hairVolume:.72,hairCurl:.78},
+  glasses:{...clearFrame},
+  clothes:{top:'tee',topColor:'#e97451',bottom:'denimskirt',bottomColor:'#5a7290',shoes:'sneakers',shoeColor:'#eeeeea'}
+ },
+ minjun:{
+  label:'민준 · 깔끔한 20대 캠퍼스 남',en:'Minjun (Young casual guy, neat fringe)',gender:'male',base:'nico',
+  hair:'fringe',color:'black',eyes:'darkbrown',voice:'M1',
+  shape:{masculine:.20,jawWidth:.08,chinWidth:.04,eyeSize:.06,noseBridge:.12,wrinkles:.14,softness:1.06,height:.18,weight:-.12,muscle:.18,shoulders:.14},
+  glasses:{...clearFrame},
+  clothes:{top:'sweatshirt',topColor:'#28324a',bottom:'jeans',bottomColor:'#222c43',shoes:'sneakers',shoeColor:'#eeeeea'}
+ },
+ leo:{
+  label:'레오 · 탄탄한 애슬레틱 남',en:'Leo (20s athletic guy, stubble)',gender:'male',base:'isaac',
+  hair:'short',color:'black',beard:'stubble',eyes:'darkbrown',voice:'M3',
+  shape:{masculine:.38,jawWidth:.16,cheekbones:.14,browRidge:.16,wrinkles:.14,height:.36,muscle:.55,shoulders:.28,chest:.20,arms:.24},
+  glasses:{...clearFrame},
+  clothes:{top:'hoodie',topColor:'#3a3c3f',bottom:'chinos',bottomColor:'#a28d6d',shoes:'sneakers',shoeColor:'#1d1d1f'}
+ },
+ daniel:{
+  label:'다니엘 · 댄디한 30대 셔츠 남',en:'Daniel (30s dandy glasses, crisp shirt)',gender:'male',base:'joel',
+  hair:'sidepart',color:'brown',beard:'none',eyes:'brown',voice:'M4',
+  shape:{masculine:.30,jawWidth:.14,chinWidth:.08,noseBridge:.14,wrinkles:.20,height:.26,weight:-.06,muscle:.24,shoulders:.18},
+  glasses:{...clearFrame,style:'browline',color:'black'},
+  clothes:{top:'shirt',topColor:'#f1f1ee',bottom:'chinos',bottomColor:'#28303f',shoes:'sneakers',shoeColor:'#1d1d1f'}
+ },
+ marco_style:{
+  label:'마르코 · 지중해 감성 수염 남',en:'Marco (40s Mediterranean curls & beard)',gender:'male',base:'marco',
+  hair:'curls',color:'chestnut',beard:'short',eyes:'hazel',voice:'M2',
+  shape:{masculine:.42,jawWidth:.18,cheekbones:.16,browRidge:.20,warmth:.10,wrinkles:.38,beardLength:.95,beardDensity:1.05,height:.24,muscle:.28,shoulders:.20},
+  glasses:{...clearFrame},
+  clothes:{top:'turtleneck',topColor:'#2f4a3a',bottom:'jeans',bottomColor:'#33353a',shoes:'sneakers',shoeColor:'#a57c52'}
+ },
+ tomas_fit:{
+  label:'토마스 · 든든한 40대 피트니스 남',en:'Tomas (40s strong build, slicked hair)',gender:'male',base:'tomas',
+  hair:'slick',color:'brown',beard:'short',eyes:'green',voice:'M3',
+  shape:{masculine:.48,jawWidth:.22,browRidge:.24,wrinkles:.46,height:.42,muscle:.68,shoulders:.34,chest:.26,arms:.28},
+  glasses:{...clearFrame},
+  clothes:{top:'shirt',topColor:'#2f4a3a',bottom:'jeans',bottomColor:'#222c43',shoes:'sneakers',shoeColor:'#1d1d1f'}
+ },
+ kenji_sage:{
+  label:'켄지 · 품격 있는 시니어 신사',en:'Kenji (Distinguished senior gentleman)',gender:'male',base:'kenji',
+  hair:'slick',color:'grey',beard:'none',eyes:'brown',voice:'M2',
+  shape:{masculine:.22,wrinkles:.85,hairGrey:.90},
+  glasses:{...clearFrame,style:'round',color:'gold'},
+  clothes:{top:'turtleneck',topColor:'#c3ae8d',bottom:'chinos',bottomColor:'#28303f',shoes:'sneakers',shoeColor:'#1d1d1f'}
+ }
+};
+const AGE_POOLS={
+ female:{young:['mei','clara','freya','ingrid','anjali'],adult:['ingrid','anjali','helen','rosa'],senior:['rosa','ellen','ruth']},
+ male:{young:['isaac','nico','joel'],adult:['joel','marco','tomas','paul'],senior:['paul','samuel','frank','walter','kenji']}
+};
 export function genderOfBase(base){return MALE_BASES.includes(base)?'male':'female';}
 export function parseGender(val){
  if(typeof val!=='string')return '';
@@ -159,11 +269,13 @@ export function randomOutfit(gender='female'){
   shoeColor:pick(dress||isSkirt?['#1d1d1f','#c92a48','#d4a017','#eeeeea']:Object.keys(shoeColors))
  };
 }
-export function randomCharacter({gender='',excludeBase=''}={}){
+export function randomCharacter({gender='',ageGroup='',excludeBase=''}={}){
  const pick=list=>list[Math.floor(Math.random()*list.length)];
  const rr=(a,b)=>Math.round((a+Math.random()*(b-a))*100)/100;
  const resolvedGender=gender==='female'||gender==='male'?gender:(Math.random()<.5?'female':'male');
- const pool=resolvedGender==='male'?MALE_BASES:FEMALE_BASES;
+ const ag=String(ageGroup||'').trim().toLowerCase();
+ const ageKey=/^(young|20s|청년|젊은|20대)$/.test(ag)?'young':/^(adult|middle|30s|40s|성인|중년|30대|40대)$/.test(ag)?'adult':/^(senior|old|elder|시니어|노년|60대|70대)$/.test(ag)?'senior':'';
+ const pool=ageKey?AGE_POOLS[resolvedGender][ageKey]:(resolvedGender==='male'?MALE_BASES:FEMALE_BASES);
  const filtered=pool.filter(b=>b!==excludeBase);
  const base=pick(filtered.length?filtered:pool);
  const isMale=resolvedGender==='male';

@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <style>
   body { font-family: "Pretendard", "Malgun Gothic", sans-serif; width: 344px; margin: 0; padding: 14px; background: #f7f7fc; color: #262836; }
-  h1 { font-size: 16px; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; }
+  h1 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .headRight { display: flex; align-items: center; gap: 5px; }
+  #langSelect { width: auto; margin: 0; padding: 3px 6px; font-size: 11px; border-radius: 999px; font-weight: 600; }
   .badge { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: #ececf4; color: #66687c; font-weight: 600; }
   .badge.on { background: #e4f8ef; color: #147d56; }
   .card { background: #fff; border: 1px solid #e6e5f2; border-radius: 14px; padding: 12px; margin-bottom: 10px; }
@@ -30,10 +32,22 @@
 </style>
 </head>
 <body>
-  <h1><span>Momo Web AI Bridge</span><span id="status" class="badge">확인 중…</span></h1>
+  <h1>
+    <span>Momo Bridge</span>
+    <span class="headRight">
+      <select id="langSelect" aria-label="Language">
+        <option value="en" selected>🇺🇸 EN</option>
+        <option value="ko">🇰🇷 KO</option>
+        <option value="ja">🇯🇵 JA</option>
+        <option value="zh">🇨🇳 ZH</option>
+        <option value="es">🇪🇸 ES</option>
+      </select>
+      <span id="status" class="badge">확인 중…</span>
+    </span>
+  </h1>
 
   <div class="card">
-    <label for="tabSelect">연동할 웹 채팅창 선택 (모든 사이트 지원)</label>
+    <label for="tabSelect" id="lblTab">연동할 웹 채팅창 선택 (모든 사이트 지원)</label>
     <select id="tabSelect"></select>
     <div id="boundBox" class="boundTag" style="display:none">
       <span id="boundLabel">연결됨</span>
@@ -44,32 +58,32 @@
       <button id="bindOnlyBtn" class="minor">🔗 이 탭만 연결</button>
       <button id="copyBtn" class="minor">📋 규칙만 복사</button>
     </div>
-    <p class="hint">DeepSeek, ChatGPT, Claude, Gemini, Grok, Poe, Character.AI 등 열려 있는 어떤 웹 채팅창이든 선택해 연결할 수 있습니다.</p>
+    <p class="hint" id="hintSites">DeepSeek, ChatGPT, Claude, Gemini, Grok, Poe, Character.AI 등 열려 있는 어떤 웹 채팅창이든 선택해 연결할 수 있습니다.</p>
   </div>
 
   <div class="card">
     <div class="row">
-      <span>자동 아바타 연동</span>
+      <span id="lblEnabled">자동 아바타 연동</span>
       <input type="checkbox" id="enabled" checked>
     </div>
     <div class="row">
-      <span>아바타 조종 전용 모드 (외부 AI 자체 음성용)</span>
+      <span id="lblAvatarOnly">아바타 조종 전용 모드 (외부 AI 자체 음성용)</span>
       <input type="checkbox" id="avatarOnly">
     </div>
-    <p class="hint" style="margin-bottom:8px">음성 대화를 자체 지원하는 AI를 쓸 때 켜면, 모모 마이크·TTS 없이 아바타 표정·동작·외모만 깔끔하게 연동됩니다.</p>
+    <p class="hint" id="hintAvatarOnly" style="margin-bottom:8px">음성 대화를 자체 지원하는 AI를 쓸 때 켜면, 모모 마이크·TTS 없이 아바타 표정·동작·외모만 깔끔하게 연동됩니다.</p>
     <button id="testBtn" class="ghost">👋 모모 손 흔들기 테스트</button>
   </div>
 
   <div class="card">
-    <label for="serverUrl">모모 웹 서비스 주소</label>
+    <label for="serverUrl" id="lblServer">모모 웹 서비스 주소</label>
     <input type="text" id="serverUrl" value="https://momo-3d-avatar.onrender.com" placeholder="https://momo-3d-avatar.onrender.com">
-    <label for="roomInput">방 코드 (선택 · 여러 사람/PC 동시 사용 시 구분)</label>
+    <label for="roomInput" id="lblRoom">방 코드 (선택 · 여러 사람/PC 동시 사용 시 구분)</label>
     <input type="text" id="roomInput" value="" placeholder="비워두면 기본 방 (예: myroom)">
     <div class="btnRow">
       <button id="detectUrl" class="minor">🔍 열린 모모 자동 감지</button>
       <button id="saveUrl" class="primary">저장 · 연결 확인</button>
     </div>
-    <p class="hint">모모 웹 페이지를 열어두고 [자동 감지]를 누르면 주소와 방 코드가 바로 채워집니다.</p>
+    <p class="hint" id="hintDetect">모모 웹 페이지를 열어두고 [자동 감지]를 누르면 주소와 방 코드가 바로 채워집니다.</p>
   </div>
 
   <div id="log">아직 수신된 명령이 없어요.</div>

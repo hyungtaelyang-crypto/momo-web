@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7fc">
 <title>Momo · AI 아바타</title><link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./style.css">
@@ -17,29 +17,37 @@
   </div>
   <button id="downloadBridgeBtn" class="pill pluginOnly pcOnly" title="크롬 플러그인 설치 · 방 코드 · 프롬프트 안내"><i data-i="Download"></i><span>플러그인 안내</span></button>
   <button id="keyPill" class="pill apiOnly" hidden title="Gemini · OpenAI · Claude API 키 설정"><i data-i="Sparkles"></i><span>API 키 설정</span></button>
+  <select id="langSelect" class="langSelect" aria-label="Language" title="Language / 언어 선택">
+   <option value="en" selected>🇺🇸 EN</option>
+   <option value="ko">🇰🇷 한국어</option>
+   <option value="ja">🇯🇵 日本語</option>
+   <option value="zh">🇨🇳 中文</option>
+   <option value="es">🇪🇸 ES</option>
+  </select>
   <button id="compactBtn" class="round" aria-label="아바타만 보기" title="아바타만 보기 (대화창 접기/펼치기)"><i data-i="Eye"></i></button>
   <div class="menuWrap">
    <button id="menuBtn" class="pill" aria-haspopup="menu" aria-expanded="false" title="메뉴 열기"><i data-i="SlidersHorizontal"></i><span>메뉴</span><i data-i="ChevronDown"></i></button>
    <div id="dropdown" class="dropdown" role="menu" hidden>
-    <div class="menuSection">현재 연결 방식 설정</div>
-    <button type="button" role="menuitem" class="pluginOnly pcOnly" data-menu="bridge"><i data-i="Cable"></i><span>크롬 플러그인 설치 · 방 코드</span></button>
-    <button type="button" role="menuitem" class="pluginOnly pcOnly" data-menu="copyPrompt"><i data-i="Copy"></i><span>웹 AI 프롬프트 바로 복사</span></button>
-    <button type="button" role="menuitem" class="apiOnly" data-menu="key" hidden><i data-i="Sparkles"></i><span>API 키 · AI 모델 설정</span></button>
+    <div class="menuSection" data-i18n="menuSecConn">현재 연결 방식 설정</div>
+    <button type="button" role="menuitem" class="pluginOnly pcOnly" data-menu="bridge"><i data-i="Cable"></i><span data-i18n="menuBridge">크롬 플러그인 설치 · 방 코드</span></button>
+    <button type="button" role="menuitem" class="pluginOnly pcOnly" data-menu="copyPrompt"><i data-i="Copy"></i><span data-i18n="menuCopyPrompt">웹 AI 프롬프트 바로 복사</span></button>
+    <button type="button" role="menuitem" class="apiOnly" data-menu="key" hidden><i data-i="Sparkles"></i><span data-i18n="menuKey">API 키 · AI 모델 설정</span></button>
     <hr>
-    <div class="menuSection">아바타 · 연기</div>
-    <button type="button" role="menuitem" data-menu="look"><i data-i="UserRoundPen"></i><span>외모 · 의상 수동 편집</span></button>
-    <button type="button" role="menuitem" data-menu="motion"><i data-i="Smile"></i><span>표정 · 동작 · 스튜디오 안무</span></button>
-    <button type="button" role="menuitem" data-menu="photo"><i data-i="ScanFace"></i><span>사진으로 얼굴 만들기</span></button>
-    <button type="button" role="menuitem" data-menu="faces"><i data-i="LayoutGrid"></i><span>저장된 얼굴 불러오기</span></button>
+    <div class="menuSection" data-i18n="menuSecAvatar">아바타 · 연기</div>
+    <button type="button" role="menuitem" data-menu="look"><i data-i="UserRoundPen"></i><span data-i18n="menuLook">외모 · 의상 수동 편집</span></button>
+    <button type="button" role="menuitem" data-menu="motion"><i data-i="Smile"></i><span data-i18n="menuMotion">표정 · 동작 · 스튜디오 안무</span></button>
+    <button type="button" role="menuitem" data-menu="photo"><i data-i="ScanFace"></i><span data-i18n="menuPhoto">사진으로 얼굴 만들기</span></button>
+    <button type="button" role="menuitem" data-menu="faces"><i data-i="LayoutGrid"></i><span data-i18n="menuFaces">저장된 얼굴 불러오기</span></button>
     <hr>
-    <div class="menuSection">음성 · 화면 · 속도</div>
-    <button type="button" role="menuitem" data-menu="capture"><i data-i="Image"></i><span>현재 아바타 화면 AI에게 보여주기</span></button>
-    <button type="button" role="menuitem" data-menu="voice"><i data-i="AudioLines"></i><span>음성 · TTS 목소리 설정</span></button>
-    <button type="button" role="menuitem" data-menu="stage"><i data-i="Image"></i><span>카메라 · 배경 · 화질(속도)</span></button>
+    <div class="menuSection" data-i18n="menuSecVoice">음성 · 화면 · 속도</div>
+    <button type="button" role="menuitem" data-menu="capture"><i data-i="Image"></i><span data-i18n="menuCapture">현재 아바타 화면 AI에게 보여주기</span></button>
+    <button type="button" role="menuitem" data-menu="voice"><i data-i="AudioLines"></i><span data-i18n="menuVoice">음성 · TTS 목소리 설정</span></button>
+    <button type="button" role="menuitem" data-menu="stage"><i data-i="Image"></i><span data-i18n="menuStage">카메라 · 배경 · 화질(속도)</span></button>
     <hr>
-    <div class="menuSection">기타</div>
-    <button type="button" role="menuitem" data-menu="ai"><i data-i="Zap"></i><span>AI 도구 규격 · 직접 테스트</span></button>
-    <button type="button" role="menuitem" data-menu="restart"><i data-i="MessageCirclePlus"></i><span>대화 초기화</span></button>
+    <div class="menuSection" data-i18n="menuSecOther">기타</div>
+    <button type="button" role="menuitem" data-menu="lang"><i data-i="BookOpen"></i><span data-i18n="menuLang">언어 / Language</span></button>
+    <button type="button" role="menuitem" data-menu="ai"><i data-i="Zap"></i><span data-i18n="menuAi">AI 도구 규격 · 직접 테스트</span></button>
+    <button type="button" role="menuitem" data-menu="restart"><i data-i="MessageCirclePlus"></i><span data-i18n="menuRestart">대화 초기화</span></button>
    </div>
   </div>
  </div>

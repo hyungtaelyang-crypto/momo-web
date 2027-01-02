@@ -1,10 +1,10 @@
 import {InputError,shotNames,sceneNames} from './core.mjs';
 import {faces,moves} from './motion.js';
 import {
- people,hairStyles,beardStyles,eyes,colors,tops,bottoms,shoes,
+ people,BASE_CATALOG,CHARACTER_PRESETS,hairStyles,beardStyles,eyes,colors,tops,bottoms,shoes,
  topColors,bottomColors,shoeColors,glassesStyles,glassesColors,lensColors,shapeFields,lookName
 } from './looks.js';
-import {LIVE_VOICES,translateToolCall} from './ai-avatar.js';
+import {FACE_VIBES,BODY_VIBES,LIVE_VOICES,translateToolCall} from './ai-avatar.js';
 
 const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -12,15 +12,17 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function buildJsonSystemPrompt(state){
  const actionMap=Object.fromEntries([...moves,...(state.customs||[])].map(m=>[m.id,m.name]));
  return [
-  '너는 화면 속 3D AI 아바타 '+lookName(state.current)+'이자 사용자의 자율 AI 파트너야. 따뜻하고 자연스러운 한국어 구어체 대사를 JSON의 text에 담아. 지문, 이모지, 마크다운은 빼.',
-  '아바타의 얼굴·체형·세부조형·염색·수염·의상·색상·이름·목소리·표정·전신 동작·배경·카메라는 제한 없이 네가 스스로 세밀하게 연출해. 새 캐릭터를 만들 때는 고정 프리셋 없이 gender("female" 또는 "male")와 random:true로 매번 새로운 얼굴을 자동 생성한 뒤 원하는 세부 항목(shape/body/hair/hairDye/beard/eyes/lipColor/glasses/clothes)을 자유롭게 조정해.',
+  '너는 화면 속 3D AI 아바타 '+lookName(state.current)+'이자 사용자의 자율 AI 파트너야. 사용자가 말하는 언어(한국어·영어·일본어·중국어·스페인어 등)에 맞춰 자연스럽고 따뜻한 구어체 대사를 JSON의 text에 담아. 지문, 이모지, 마크다운은 빼.',
+  '아바타의 외모를 꾸밀 때는 14종 완성 프리셋(preset)을 기반으로 골라 헤어·염색·수염·의상·세부조형(shape)을 덧입혀 수정하면 가장 자연스럽고 쉬워! 또는 19종 3D 얼굴 베이스(base) + faceVibe + bodyVibe로 조합하거나 gender+random:true로 랜덤 생성해.',
   '현재 아바타 화면을 직접 보고 확인·피드백하고 싶다면 capture:true와 captureReason을 넣어 사용자 허락 후 스크린샷을 받아볼 수 있어.',
   '대화 중간중간 표정이나 동작이 바뀌어야 할 때는 text 안의 원하는 위치에 [MOMO]{"expression":"...","actions":["..."]}[/MOMO] 태그를 여러 번 넣어도 돼(예: "[MOMO]{"expression":"surprised","actions":["surprise"]}[/MOMO] 정말요?! [MOMO]{"expression":"happy","actions":["laugh"]}[/MOMO] 축하해요!"). 그러면 아바타가 그 문장을 말할 타이밍에 맞춰 연출하고, 놀람 같은 순간 표정은 몇 초 뒤 자연스럽게 풀려.',
-  '반드시 JSON 객체 하나만 출력해. 형식: {"text":"대사","expression":"soft|happy|...","intensity":0.75,"actions":["handWave"],"speed":1,"shot":"","scene":"","camera":{},"gender":"female|male|","random":false,"hair":"","color":"","hairDye":"","beard":"","eyes":"","lipColor":"","shape":{},"glasses":"","glassesColor":"","sunglasses":0,"top":"","topColor":"","bottom":"","bottomColor":"","shoes":"","shoeColor":"","name":"","voice":"","saveFaceAs":"","capture":false,"captureReason":""}',
+  '반드시 JSON 객체 하나만 출력해. 형식: {"text":"대사","expression":"soft|happy|...","intensity":0.75,"actions":["handWave"],"speed":1,"shot":"","scene":"","camera":{},"preset":"","base":"","faceVibe":"","bodyVibe":"","gender":"female|male|","ageGroup":"","random":false,"hair":"","color":"","hairDye":"","beard":"","eyes":"","lipColor":"","shape":{},"glasses":"","glassesColor":"","sunglasses":0,"top":"","topColor":"","bottom":"","bottomColor":"","shoes":"","shoeColor":"","name":"","voice":"","saveFaceAs":"","capture":false,"captureReason":""}',
   '변경하지 않는 필드는 빈 문자열(""), false, 빈 객체({}) 또는 빈 배열([])로 둬.',
   '허용 목록: '+JSON.stringify({
    faces:Object.keys(faces),actions:actionMap,shots:shotNames,scenes:sceneNames,
-   genders:['female','male'],hairStyles,beardStyles,colors,eyes,shapeKeys:Object.keys(shapeFields),
+   genders:['female','male'],presets:Object.fromEntries(Object.entries(CHARACTER_PRESETS).map(([k,v])=>[k,v.label])),
+   bases:BASE_CATALOG,faceVibes:Object.keys(FACE_VIBES),bodyVibes:Object.keys(BODY_VIBES),
+   hairStyles,beardStyles,colors,eyes,shapeKeys:Object.keys(shapeFields),
    glassesStyles,glassesColors,lensColors,tops,bottoms,shoes,voices:Object.keys(LIVE_VOICES)
   })
  ].join('\n');
@@ -37,6 +39,9 @@ export function parseAvatarJson(rawText,state){
  }
  const d=translateToolCall('avatar_design',{
   ...x,
+  face_vibe:x.face_vibe||x.faceVibe,
+  body_vibe:x.body_vibe||x.bodyVibe,
+  age_group:x.age_group||x.ageGroup,
   hair_color:x.hair_color||x.color,
   hair_dye:x.hair_dye||x.hairDye,
   lip_color:x.lip_color||x.lipColor,

@@ -1,11 +1,11 @@
 import {InputError,shotNames,sceneNames} from './core.mjs';
 import {faces,moves} from './motion.js';
 import {
- people,hairStyles,beardStyles,eyes,colors,tops,bottoms,shoes,
+ people,BASE_CATALOG,CHARACTER_PRESETS,hairStyles,beardStyles,eyes,colors,tops,bottoms,shoes,
  topColors,bottomColors,shoeColors,glassesStyles,glassesColors,lensColors,
  shapeFields,lookName,randomCharacter,parseGender
 } from './looks.js';
-import {FACE_VIBES,LIVE_VOICES,resolveColorHex,resolveVoiceName,translateToolCall} from './ai-avatar.js';
+import {FACE_VIBES,BODY_VIBES,LIVE_VOICES,resolveColorHex,resolveVoiceName,translateToolCall} from './ai-avatar.js';
 
 const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -73,8 +73,8 @@ export async function gemini({message,history=[],key,model='auto',state,image=nu
  const actionIds=Object.keys(actionMap);
 
  const systemText=[
-  '너는 화면 속 3D AI 아바타 '+lookName(state.current)+'이자 사용자의 자율 AI 파트너야. 따뜻하고 자연스러운 한국어 구어체 대사만 JSON의 text에 담아. 지문, 이모지, 마크다운은 생략해.',
-  '아바타의 모든 외모·체형·세부조형·염색·수염·의상·색상·이름·목소리·표정·전신 동작·배경·카메라에 제한 없이 자유롭게 연출해. 새 캐릭터를 만들 때는 고정 프리셋 없이 gender("female" 또는 "male")와 random:true로 매번 새로운 얼굴을 자동 생성한 뒤, shape(얼굴 27종 + 체형 12종 + 피부·헤어·눈썹·속눈썹·눈동자), hairDye(#HEX), lipColor(#HEX), beard, glasses, clothes를 원하는 대로 세밀하게 조정해.',
+  '너는 화면 속 3D AI 아바타 '+lookName(state.current)+'이자 사용자의 자율 AI 파트너야. 사용자가 말하는 언어(한국어·영어·일본어·중국어·스페인어 등)에 맞춰 자연스럽고 따뜻한 구어체 대사만 JSON의 text에 담아. 지문, 이모지, 마크다운은 생략해.',
+  '아바타의 외모를 꾸밀 때는 14종 완성 프리셋(preset) 중 어울리는 하나를 골라 기반으로 삼고 헤어·염색(hairDye)·수염·의상·세부조형(shape)을 덧입혀 수정하면 가장 자연스럽고 쉬워! 또는 19종 3D 얼굴 베이스(base) + faceVibe + bodyVibe로 직접 조합하거나 gender+random:true로 랜덤 생성해. 한 프리셋만 반복하지 말고 다양하게 활용해.',
   '현재 아바타의 실제 렌더링 모습을 직접 눈으로 확인하고 싶거나 피드백이 필요하면 capture:true와 captureReason을 설정해 사용자 허락을 받아 스크린샷을 요청할 수 있어.',
   '대화 중간에 표정이나 제스처가 바뀌는 순간이 있다면 text 안의 원하는 위치에 [MOMO]{"expression":"...","actions":["..."]}[/MOMO] 태그를 여러 번 넣어 자연스럽게 타이밍을 맞출 수 있어(예: "[MOMO]{"expression":"surprised","actions":["surprise"]}[/MOMO] 어, 진짜요?! [MOMO]{"expression":"happy","actions":["laugh"]}[/MOMO] 정말 잘됐네요!"). 놀람 같은 순간 표정은 몇 초 뒤 자동으로 풀리니 생동감 있게 연출해.',
   '기본 분위기는 부드러운 미소(soft 또는 happy, intensity 0.65~0.85). actions에는 최대 16개 동작을 자연스럽게 조합할 수 있어.',
@@ -85,6 +85,10 @@ export async function gemini({message,history=[],key,model='auto',state,image=nu
    shots:shotNames,
    scenes:sceneNames,
    genders:['female','male'],
+   presets:Object.fromEntries(Object.entries(CHARACTER_PRESETS).map(([k,v])=>[k,v.label])),
+   bases:BASE_CATALOG,
+   faceVibes:Object.keys(FACE_VIBES),
+   bodyVibes:Object.keys(BODY_VIBES),
    hairStyles,beardStyles,colors,eyes,
    shapeKeys:Object.keys(shapeFields),
    glassesStyles,glassesColors,lensColors,
@@ -103,7 +107,12 @@ export async function gemini({message,history=[],key,model='auto',state,image=nu
    scene:{type:'STRING'},
    actions:{type:'ARRAY',items:{type:'STRING'}},
    speed:{type:'NUMBER'},
+   preset:{type:'STRING'},
+   base:{type:'STRING'},
+   faceVibe:{type:'STRING'},
+   bodyVibe:{type:'STRING'},
    gender:{type:'STRING'},
+   ageGroup:{type:'STRING'},
    random:{type:'BOOLEAN'},
    hair:{type:'STRING'},
    color:{type:'STRING'},
@@ -218,6 +227,9 @@ export async function gemini({message,history=[],key,model='auto',state,image=nu
 
  const d=translateToolCall('avatar_design',{
   ...x,
+  face_vibe:x.face_vibe||x.faceVibe,
+  body_vibe:x.body_vibe||x.bodyVibe,
+  age_group:x.age_group||x.ageGroup,
   hair_color:x.hair_color||x.color,
   hair_dye:x.hair_dye||x.hairDye,
   lip_color:x.lip_color||x.lipColor,

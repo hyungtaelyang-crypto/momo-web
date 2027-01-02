@@ -1,8 +1,8 @@
 import {faces,moves,channels} from './motion.js';
 import {
- people,hairStyles,beardStyles,eyes,colors,tops,bottoms,shoes,
+ people,BASE_CATALOG,CHARACTER_PRESETS,hairStyles,beardStyles,eyes,colors,tops,bottoms,shoes,
  topColors,bottomColors,shoeColors,glassesStyles,glassesColors,lensColors,
- shapeFields,lookName,randomCharacter,parseGender
+ shapeFields,lookName,randomCharacter,parseGender,genderOfBase
 } from './looks.js';
 import {shotNames,sceneNames} from './core.mjs';
 
@@ -10,16 +10,16 @@ const has=(o,k)=>typeof k==='string'&&Object.hasOwn(o,k);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 export const LIVE_VOICES={
- F1:{label:'F1 · 차분하고 또렷한 여성 (자연음)',gender:'female',gemini:'Kore'},
- F2:{label:'F2 · 따뜻하고 밝은 여성 (자연음)',gender:'female',gemini:'Aoede'},
- F3:{label:'F3 · 생기 있고 경쾌한 여성 (자연음)',gender:'female',gemini:'Zephyr'},
- F4:{label:'F4 · 부드럽고 나긋한 여성 (자연음)',gender:'female',gemini:'Leda'},
- F5:{label:'F5 · 성숙하고 지적인 여성 (자연음)',gender:'female',gemini:'Kore'},
- M1:{label:'M1 · 밝고 친근한 남성 (자연음)',gender:'male',gemini:'Puck'},
- M2:{label:'M2 · 차분한 저음 남성 (자연음)',gender:'male',gemini:'Charon'},
- M3:{label:'M3 · 힘 있고 당당한 남성 (자연음)',gender:'male',gemini:'Fenrir'},
- M4:{label:'M4 · 안정적이고 따뜻한 남성 (자연음)',gender:'male',gemini:'Orus'},
- M5:{label:'M5 · 젊은 캐주얼 남성 (자연음)',gender:'male',gemini:'Puck'},
+ F1:{label:'F1 · 자연스럽고 또렷한 여성 (기본)',gender:'female',gemini:'Kore'},
+ F2:{label:'F2 · 따뜻하고 밝은 다국어 여성 (Ava)',gender:'female',gemini:'Aoede'},
+ F3:{label:'F3 · 생기 있고 경쾌한 여성',gender:'female',gemini:'Zephyr'},
+ F4:{label:'F4 · 부드럽고 포근한 다국어 여성 (Emma)',gender:'female',gemini:'Leda'},
+ F5:{label:'F5 · 성숙하고 차분한 여성',gender:'female',gemini:'Kore'},
+ M1:{label:'M1 · 자연스럽고 친근한 남성',gender:'male',gemini:'Puck'},
+ M2:{label:'M2 · 차분한 중저음 다국어 남성',gender:'male',gemini:'Charon'},
+ M3:{label:'M3 · 힘 있고 따뜻한 다국어 남성 (Andrew)',gender:'male',gemini:'Fenrir'},
+ M4:{label:'M4 · 안정적이고 부드러운 남성 (Brian)',gender:'male',gemini:'Orus'},
+ M5:{label:'M5 · 젊은 캐주얼 남성',gender:'male',gemini:'Puck'},
  Aoede:{label:'Aoede · 따뜻하고 밝은 여성 (F2)',gender:'female',gemini:'Aoede'},
  Kore:{label:'Kore · 차분하고 또렷한 여성 (F1)',gender:'female',gemini:'Kore'},
  Leda:{label:'Leda · 부드럽고 나긋한 여성 (F4)',gender:'female',gemini:'Leda'},
@@ -31,12 +31,23 @@ export const LIVE_VOICES={
 };
 
 export const FACE_VIBES={
- soft_cute:{eyeSize:.22,faceWidth:-.08,jawWidth:-.18,chinWidth:-.12,cheeks:.14,upperLip:.1,lowerLip:.08,lipTint:.28,lipGloss:.26,blush:.14,softness:1.12,wrinkles:.22},
+ soft_cute:{eyeSize:.22,faceWidth:-.08,jawWidth:-.18,chinWidth:-.12,cheeks:.14,upperLip:.1,lowerLip:.08,lipTint:.28,lipGloss:.26,blush:.14,softness:1.12,wrinkles:.18},
+ youthful_fresh:{eyeSize:.18,eyeTilt:.06,faceWidth:-.06,faceLength:-.06,cheeks:.12,jawWidth:-.14,chinWidth:-.1,noseWidth:-.06,lipTint:.22,lipGloss:.24,blush:.12,softness:1.14,wrinkles:.12,shine:.82},
  chic_sharp:{eyeSize:.14,eyeTilt:.14,faceWidth:-.1,cheekbones:.16,jawWidth:-.14,chinWidth:-.14,noseBridge:.16,noseWidth:-.1,lipTint:.24,lipGloss:.22,softness:1.05,wrinkles:.2},
  warm_natural:{eyeSize:.12,faceWidth:-.04,cheeks:.08,jawWidth:-.08,chinWidth:-.06,lipTint:.18,lipGloss:.18,blush:.1,warmth:.08,softness:1.08},
- doll_glam:{eyeSize:.26,eyeTilt:.08,faceWidth:-.09,faceLength:-.08,jawWidth:-.2,chinWidth:-.14,noseWidth:-.12,upperLip:.14,lowerLip:.12,lipTint:.36,lipGloss:.36,blush:.16,softness:1.15,wrinkles:.18,hairVolume:.68,hairShine:.88},
+ doll_glam:{eyeSize:.26,eyeTilt:.08,faceWidth:-.09,faceLength:-.08,jawWidth:-.2,chinWidth:-.14,noseWidth:-.12,upperLip:.14,lowerLip:.12,lipTint:.36,lipGloss:.36,blush:.16,softness:1.15,wrinkles:.16,hairVolume:.68,hairShine:.88},
  cool_neutral:{eyeSize:.08,eyeTilt:.04,faceWidth:-.05,jawWidth:-.04,cheekbones:.1,noseBridge:.12,warmth:-.08,tone:.08,lipTint:.14,softness:1.0},
- masculine_sharp:{masculine:.42,browRidge:.22,jawWidth:.16,chinWidth:.08,cheekbones:.14,noseBridge:.16,eyeSize:-.04,lipTint:.08,blush:0,wrinkles:.35}
+ mature_elegant:{eyeSize:.08,cheekbones:.18,jawWidth:-.06,noseBridge:.14,upperLip:.08,lowerLip:.1,lipTint:.26,lipGloss:.2,blush:.08,softness:1.02,wrinkles:.34},
+ masculine_sharp:{masculine:.42,browRidge:.22,jawWidth:.18,chinWidth:.1,cheekbones:.14,noseBridge:.18,eyeSize:-.04,lipTint:.08,blush:0,wrinkles:.32}
+};
+
+export const BODY_VIBES={
+ slim:{weight:-.35,waist:-.28,arms:-.22,legs:-.2,shoulders:-.08},
+ athletic:{muscle:.42,weight:-.1,shoulders:.22,waist:-.18,arms:.2,legs:.18},
+ curvy:{figure:-.9,bust:.35,waist:-.26,hips:.36,weight:.08},
+ tall_model:{height:.45,weight:-.28,waist:-.24,legs:.18,shoulders:.08},
+ petite:{height:-.38,weight:-.22,shoulders:-.18,waist:-.16},
+ broad_strong:{height:.3,muscle:.6,shoulders:.38,chest:.28,arms:.32,neckSize:.2}
 };
 
 const COLOR_ALIASES=[
@@ -141,7 +152,12 @@ export const AI_TOOL_DECLARATIONS=[
   parameters:{
    type:'OBJECT',
    properties:{
-    gender:{type:'STRING',description:'Character gender: female or male. Auto-generates a unique randomized face/body/style for that gender so characters never repeat.'},
+    preset:{type:'STRING',description:'Recommended ready-made character preset (14 diverse foundations to start from and tweak!). Female: seoyeon(20s EastAsian soft), yujin(chic bob), chloe(20s Western blonde), aria(glam party dress), elena(Nordic silver bob), maya(SouthAsian braids), claire(40s elegant), sofia(Latin curls). Male: minjun(20s casual), leo(athletic stubble), daniel(30s glasses shirt), marco_style(40s beard curls), tomas_fit(40s strong), kenji_sage(senior gentleman). Any hair/clothes/shape/voice fields you add will cleanly customize ON TOP of the preset.'},
+    base:{type:'STRING',description:'3D face base model (19). Female: mei(27 EastAsian), clara(26 Western), freya(28 Nordic), ingrid(31 Nordic), anjali(34 SouthAsian), helen(42 mature), rosa(53 Latin), ellen(66 senior), ruth(72 senior). Male: isaac(29 athletic), nico(30 young), joel(36 clean), marco(43 Mediterranean), tomas(46 middle-aged), paul(57), samuel(64), frank(68), walter(71), kenji(73 EastAsian senior).'},
+    face_vibe:{type:'STRING',description:'Curated face sculpting preset (8): soft_cute, youthful_fresh, chic_sharp, warm_natural, doll_glam, cool_neutral, mature_elegant, masculine_sharp. Combine freely with base and fine shape sliders.'},
+    body_vibe:{type:'STRING',description:'Curated body proportion preset (6): slim, athletic, curvy, tall_model, petite, broad_strong'},
+    gender:{type:'STRING',description:'Character gender: female or male. Switches base if changing gender (or picks a fresh face when random:true). Does NOT overwrite current face if already same gender and random is not true.'},
+    age_group:{type:'STRING',description:'Optional age range when using gender/random: young, adult, senior'},
     random:{type:'BOOLEAN',description:'Set true to generate a brand-new randomized character (overlaid by any fields you specify).'},
     name:{type:'STRING',description:'Original character name (1-32 chars, Korean/English)'},
     hair:{type:'STRING',description:'Hairstyle: bob, longwavy, long, medium, sidebob, ponytail, highpony, bun, lowbun, partbun, braids, short, sidepart, slick, fringe, curls, coils, afro, buzz, bald'},
@@ -260,23 +276,50 @@ export function translateToolCall(name,args,state){
  }
 
  if(name==='avatar_design'){
-  if(typeof a.preset==='string'&&a.preset.trim()){
-   const found=(state?.looks||[]).find(l=>l.name===a.preset.trim());
-   if(found){
-    cmd.selectFace=found.name;
-    notes.push('프리셋: '+found.name);
-   }
-  }
   const patch={};
   const sh={};
   const gl={};
   const cl={};
   let rndVoice='';
+  let usedBuiltInPreset=false;
+
+  const rawPreset=String(a.preset??a.style_preset??a.character??'').trim();
+  if(rawPreset){
+   const lowPreset=rawPreset.toLowerCase();
+   const builtInKey=Object.keys(CHARACTER_PRESETS).find(k=>{
+    const p=CHARACTER_PRESETS[k];
+    return k.toLowerCase()===lowPreset||p.label.split(' · ')[0].toLowerCase()===lowPreset||p.en.split(' ')[0].toLowerCase()===lowPreset;
+   });
+   if(builtInKey){
+    const pr=CHARACTER_PRESETS[builtInKey];
+    usedBuiltInPreset=true;
+    patch.base=pr.base;
+    if(pr.hair)patch.hair=pr.hair;
+    if(pr.color)patch.color=pr.color;
+    if(pr.hairDye)patch.hairDye=pr.hairDye;
+    if(pr.beard)patch.beard=pr.beard;
+    if(pr.eyes)patch.eyes=pr.eyes;
+    if(pr.shape)Object.assign(sh,pr.shape);
+    if(pr.glasses)Object.assign(gl,pr.glasses);
+    if(pr.clothes)Object.assign(cl,pr.clothes);
+    if(pr.voice)rndVoice=pr.voice;
+    notes.push('프리셋: '+pr.label.split(' · ')[0]);
+   }else{
+    const found=(state?.looks||[]).find(l=>l.name===rawPreset);
+    if(found){
+     cmd.selectFace=found.name;
+     notes.push('프리셋: '+found.name);
+    }
+   }
+  }
   const parsedGender=parseGender(a.gender);
   const wantRandom=a.random===true||a.randomize===true||parsedGender==='random';
-  if((parsedGender||wantRandom)&&!cmd.selectFace&&!has(people,a.base)){
+  const curGender=genderOfBase(state?.current?.base||'ingrid');
+  const switchingGender=!!(parsedGender&&parsedGender!=='random'&&parsedGender!==curGender);
+  if((wantRandom||switchingGender)&&!cmd.selectFace&&!usedBuiltInPreset&&!has(people,a.base)){
    const rnd=randomCharacter({
     gender:parsedGender==='random'?'':parsedGender,
+    ageGroup:a.age_group||a.ageGroup||(wantRandom?'':'young'),
     excludeBase:state?.current?.base||''
    });
    patch.base=rnd.base;
@@ -287,9 +330,9 @@ export function translateToolCall(name,args,state){
    Object.assign(gl,rnd.glasses);
    Object.assign(cl,rnd.clothes);
    rndVoice=rnd.voice;
-   notes.push(rnd.gender==='male'?'새 남성 랜덤 캐릭터':'새 여성 랜덤 캐릭터');
+   notes.push(rnd.gender==='male'?'새 남성 캐릭터':'새 여성 캐릭터');
   }
-  if(has(people,a.base)){patch.base=a.base;notes.push('얼굴: '+people[a.base])}
+  if(has(people,a.base)){patch.base=a.base;notes.push('얼굴 베이스: '+people[a.base]+'('+a.base+')')}
   if(has(hairStyles,a.hair)){patch.hair=a.hair;notes.push('헤어: '+hairStyles[a.hair])}
   if(has(beardStyles,a.beard)){patch.beard=a.beard;notes.push('수염: '+beardStyles[a.beard])}
   const hc=a.hair_color??a.color;
@@ -304,9 +347,15 @@ export function translateToolCall(name,args,state){
    if(eyeHex){patch.eyes=eyeHex;notes.push('눈: '+eyeHex)}
   }
 
-  if(has(FACE_VIBES,a.face_vibe)){
-   Object.assign(sh,FACE_VIBES[a.face_vibe]);
-   notes.push('스타일: '+a.face_vibe);
+  const fv=a.face_vibe??a.faceVibe;
+  if(has(FACE_VIBES,fv)){
+   Object.assign(sh,FACE_VIBES[fv]);
+   notes.push('얼굴 프리셋: '+fv);
+  }
+  const bv=a.body_vibe??a.bodyVibe;
+  if(has(BODY_VIBES,bv)){
+   Object.assign(sh,BODY_VIBES[bv]);
+   notes.push('체형 프리셋: '+bv);
   }
   // Support ALL face/body/skin/hair/brow/lash/eye sliders via nested `shape`/`body` AND flat camelCase/snake_case keys!
   let explicitShapeCount=0;
@@ -336,7 +385,7 @@ export function translateToolCall(name,args,state){
    }
   }
   for(const [k,v] of Object.entries(a)){
-   if(k==='shape'||k==='body'||k==='base'||k==='hair'||k==='beard'||k==='eyes'||k==='top'||k==='bottom'||k==='shoes'||k==='gender'||k==='random'||k==='randomize'||k==='hair_dye'||k==='hairDye'||k==='lip_color'||k==='lipColor')continue;
+   if(k==='shape'||k==='body'||k==='preset'||k==='style_preset'||k==='character'||k==='base'||k==='face_vibe'||k==='faceVibe'||k==='body_vibe'||k==='bodyVibe'||k==='age_group'||k==='ageGroup'||k==='hair'||k==='beard'||k==='eyes'||k==='top'||k==='bottom'||k==='shoes'||k==='gender'||k==='random'||k==='randomize'||k==='hair_dye'||k==='hairDye'||k==='lip_color'||k==='lipColor')continue;
    const camel=aliasMap[k]||k.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());
    if(has(shapeFields,k))applyShapeVal(k,v);
    else if(has(shapeFields,camel))applyShapeVal(camel,v);
@@ -411,11 +460,11 @@ export function translateToolCall(name,args,state){
  return {cmd:null,nextVoice:'',summary:'',captureRequest:null};
 }
 
-export function buildAiSystemPrompt({state,voice='Aoede',withTools=true}){
+export function buildAiSystemPrompt({state,voice='Kore',withTools=true}){
  const avatarName=lookName(state?.current||{base:'ingrid',name:'엘리'});
  const parts=[
   `너는 화면 속 3D AI 아바타 "${avatarName}"이자 사용자와 소통하는 자율 AI 파트너야.`,
-  '사용자와 자연스럽고 따뜻하게 한국어로 대화해. 길게 늘어놓지 말고 실제 대화처럼 간결하고 생동감 있게 주고받아.',
+  '사용자가 말하는 언어(한국어·영어·일본어·중국어·스페인어 등)에 맞춰 자연스럽고 따뜻하게 구어체로 대화해. 길게 늘어놓지 말고 실제 대화처럼 간결하고 생동감 있게 주고받아.',
   '이 아바타의 얼굴·체형·세부조형·피부·메이크업·헤어·염색·수염·의상·목소리·표정·전신 동작·배경·360도 카메라는 제한 없이 너(AI)가 스스로 결정하고 연출하는 너 자신의 몸이야.'
  ];
  if(withTools){
@@ -423,20 +472,24 @@ export function buildAiSystemPrompt({state,voice='Aoede',withTools=true}){
    '도구 사용 가이드:',
    '- 대화 끝에 한 번만 연출하지 말고, 대화를 주고받는 도중 감정이 바뀌거나 강조할 순간마다 `avatar_perform`을 중간중간 자연스럽게 여러 번 호출해 줘. 놀람·윙크·볼 빵빵 같은 순간 표정은 몇 초 뒤 자동으로 자연스럽게 풀리니까 생동감 있게 표현해도 돼.',
    '- `avatar_perform`으로 28종 표정, 최대 16개 연속 전신 동작(인사, 춤, 점프, 발레, 한 바퀴 돌기), 360도 카메라 회전(camera_yaw -180~180, pitch -45~60, zoom 0.3~4.0), 배경(office/studio/beach/softbox/loft/forest/city/plainColor)을 자유롭게 제어해.',
-   '- 새 캐릭터를 만들거나 외모를 바꿀 때는 고정 프리셋에 의존하지 말고 `avatar_design`에서 성별(`gender`: "female" 또는 "male")과 `random: true`로 매번 겹치지 않는 새 얼굴을 생성한 뒤, 얼굴 27종·체형 12종(`height`, `weight`, `muscle`, `figure`, `bust`, `shoulders`, `chest`, `waist`, `hips`, `neckSize`, `arms`, `legs`)·피부/메이크업(`lip_color`, `blush`, `tone`)·커스텀 염색(`hair_dye`: #HEX)·수염(`beard`)·눈썹/속눈썹/눈동자(#HEX 가능)·안경·의상을 세밀하게 조정해.',
+   '- 캐릭터 외모를 바꿀 때는 처음부터 모든 숫자를 다 만들기보다, 14종 완성 프리셋(`preset` — 여성: seoyeon, yujin, chloe, aria, elena, maya, claire, sofia / 남성: minjun, leo, daniel, marco_style, tomas_fit, kenji_sage)이나 19종 3D 얼굴 베이스(`base`) + `face_vibe`/`body_vibe`를 기반으로 고른 뒤 헤어·염색(`hair_dye`)·수염·안경·의상·세부 슬라이더(`shape`/`body`)를 덧입혀 커스터마이징하면 훨씬 자연스럽고 안정적이야! 완전 랜덤이 필요하면 `gender` + `random: true`를 써.',
    '- 네가 꾸민 아바타가 실제로 어떻게 보이는지 궁금하거나 피드백을 위해 화면을 직접 보고 싶을 때는 `capture: true`와 `capture_reason`을 넣어 요청해. 사용자 허락을 받으면 현재 아바타 화면 캡처 이미지를 받아볼 수 있어.',
-   `- 현재 목소리는 ${voice}야. 자연스러운 한국어 목소리 10종: 여성(F1 차분·또렷, F2 따뜻·밝음, F3 생기·경쾌, F4 부드러움, F5 성숙·지적) / 남성(M1 밝고 친근, M2 차분한 저음, M3 힘·당당, M4 안정·따뜻, M5 젊은 캐주얼). (Aoede, Kore, Leda, Zephyr, Puck, Charon, Fenrir, Orus도 호환됨)`
+   `- 현재 목소리는 ${voice}야. 자연스러운 다국어 신경망 목소리 10종: 여성 F1(기본·자연)~F5 / 남성 M1~M5. (Aoede, Kore, Leda, Zephyr, Puck, Charon, Fenrir, Orus 호환)`
   );
  }
  return parts.join('\n');
 }
 
-export function getPublicCatalog(state,voice='Aoede'){
+export function getPublicCatalog(state,voice='F1'){
  return {
   currentName:lookName(state?.current||{base:'ingrid',name:'엘리'}),
   currentLook:state?.current,
   currentVoice:voice,
   voices:LIVE_VOICES,
+  presets:Object.fromEntries(Object.entries(CHARACTER_PRESETS).map(([k,v])=>[k,v.label])),
+  bases:BASE_CATALOG,
+  faceVibes:Object.keys(FACE_VIBES),
+  bodyVibes:Object.keys(BODY_VIBES),
   genders:['female','male'],
   hairStyles,colors,eyes,glassesStyles,glassesColors,
   tops,bottoms,shoes,topColors,bottomColors,shoeColors,

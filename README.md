@@ -1,7 +1,7 @@
 # Momo · 3D AI Avatar (Chrome Extension Web AI Bridge)
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-momo--3d--avatar.onrender.com-7252e8?style=for-the-badge)](https://momo-3d-avatar.onrender.com)
-[![Chrome Extension](https://img.shields.io/badge/Chrome_Plugin-v1.2.4_ZIP-18a06a?style=for-the-badge)](https://momo-3d-avatar.onrender.com/download/momo-web-ai-bridge.zip)
+[![Chrome Extension](https://img.shields.io/badge/Chrome_Plugin-v1.2.5_ZIP-18a06a?style=for-the-badge)](https://momo-3d-avatar.onrender.com/download/momo-web-ai-bridge.zip)
 [![WebGL2](https://img.shields.io/badge/3D_Engine-WebGL2_Photoreal_Avatar-262836?style=for-the-badge)](#)
 
 > **API 키 발급도, 유료 API 과금도 필요 없습니다.**  
@@ -16,7 +16,8 @@
 
 - **🔌 크롬 플러그인 방식 (API 키 불필요 · 원클릭 자동 전송)**: ChatGPT, Gemini, DeepSeek, Claude, Kimi, Grok 등 어떤 웹 AI 탭이든 원클릭 연결 + 아바타 제어 규칙 자동 입력·전송까지 한 번에 완료
 - **🎭 대화 중간 실시간 표정·제스처 & 자동 표정 완화**: 문장 중간중간 여러 개의 `[MOMO]{...}[/MOMO]`를 넣으면 말하는 타이밍에 정확히 맞춰 표정과 동작이 전환되며, 놀람·윙크 같은 순간 표정은 몇 초 뒤 자연스럽게 풀림
-- **🎲 제한 없는 자유 조형 & 매번 새로운 AI 캐릭터**: 고정 프리셋 없이 **남/녀 성별만 고르면** 매번 겹치지 않는 캐릭터를 랜덤 생성하며, 얼굴 27종·체형 12종·피부/립컬러·커스텀 HEX 염색·수염·눈썹/속눈썹·360° 카메라·최대 16연속 동작/120프레임 안무까지 모두 AI가 세밀하게 제어
+- **🎲 14종 완성 캐릭터 프리셋 + 19종 3D 얼굴 베이스 + 제한 없는 자유 조형**: AI가 처음부터 27개 슬라이더를 막막하게 맞추지 않도록 14종 추천 프리셋(여성 8종·남성 6종)과 19종 3D 베이스·8종 얼굴 프리셋·6종 체형 프리셋을 제공하고, 그 위에 헤어·커스텀 HEX 염색·수염·의상·얼굴/체형을 자유롭게 커스터마이징
+- **🌐 다국어 UI & 다국어 신경망 TTS (한국어 · English · 日本語 · 中文 · Español)**: 상단 메뉴에서 5개 언어를 즉시 전환할 수 있고, 웹 AI 프롬프트·음성 인식·다국어 신경망 TTS까지 선택한 언어에 자동 대응 (왜곡 없는 자연스러운 기본 목소리 `F1` 적용)
 - **📷 사용자 허락 기반 AI 화면 캡처 (`capture: true`)**: AI가 자신이 꾸민 3D 아바타를 직접 보고 피드백하고 싶을 때 사용자 승인 팝업을 거쳐 현재 렌더링 화면을 캡처해 전달 (허락 없이 자동 전송 불가)
 - **⚡ 모바일 자동 속도 최적화 (6단계 Auto-LOD)**: 고사양 PC에서는 최고 화질로, 모바일이나 저사양 기기에서는 프레임 속도가 떨어지면 자동으로 해상도·그림자·헤어 MSAA·후처리를 조절해 부드러운 속도 유지
 - **🎙️ 한국어 신경망 TTS 10종 + 실시간 립싱크**: 여성 5종(`F1`~`F5`), 남성 5종(`M1`~`M5`) 자연음 한국어 음성과 음절 단위 입 모양 동기화

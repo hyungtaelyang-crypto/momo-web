@@ -22,7 +22,13 @@
     '   - 직접 안무 창작(최대 120프레임, 120초): frames=[{"ms":500,"values":{"headYaw":15,"headPitch":10,"headTilt":12,"gazeX":10,"gazeY":5,"torsoPitch":10,"torsoYaw":15,"torsoTilt":8,"shoulderL":10,"shoulderR":10,"armRaiseL":60,"armRaiseR":60,"armOutL":30,"armOutR":30,"armTwistL":20,"armTwistR":20,"elbowL":90,"elbowR":90,"wristBendL":20,"wristWaveR":25,"wristTwistR":40,"fingersL":-0.8,"fingersR":1,"legRaiseL":30,"legOutR":15,"kneeL":50,"ankleL":-15,"jumpY":0.25,"bodySpin":360,"hipSway":0.03,"hipBounce":-0.02,"tongue_out":0.8}}], save_motion("동작이름")',
     '3) 목소리(자연스러운 한국어 신경망 TTS 10종): voice = 여성 F1(차분·또렷), F2(따뜻·밝음), F3(생기·경쾌), F4(부드러움), F5(성숙·지적) / 남성 M1(밝고 친근), M2(차분한 저음), M3(힘·당당), M4(안정·따뜻), M5(젊은 캐주얼) (Aoede, Kore, Leda, Zephyr, Puck, Charon, Fenrir, Orus 호환) / voice_rate(0.75~1.35), voice_pitch(-0.25~0.25)',
     '4) 카메라(360도)·배경: shot(closeup, portrait, bust, full) / scene(office, studio, beach, softbox, loft, forest, city, plainColor) / camera({"yaw":-180~180,"pitch":-45~60,"zoom":0.3~4.0,"reset":true})',
-    '5) 새 캐릭터 생성(고정 프리셋 없음 · 매번 새 얼굴): gender("female" 또는 "male" — 남녀만 지정해도 매번 겹치지 않는 새 얼굴·체형·스타일 자동 랜덤 생성), random(true), name("자유 이름"), save_as("저장 이름")',
+    '5) 캐릭터 프리셋(14종 추천!) · 3D 얼굴 베이스(19종) · 분위기 프리셋:',
+    '   - 추천 완성 프리셋(preset — 이 프리셋을 기반으로 헤어·의상·얼굴 슬라이더를 덧입혀 수정하면 가장 자연스럽고 쉬움!):',
+    '     · 여성 8종: seoyeon(청순 20대 동아시아), yujin(시크 단발 도시형), chloe(밝은 20대 금발), aria(화려한 글램 드레스), elena(북유럽 모던 은발), maya(따뜻한 남아시아), claire(우아한 40대), sofia(활기찬 라틴 컬)',
+    '     · 남성 6종: minjun(깔끔 20대 캠퍼스), leo(탄탄한 애슬레틱), daniel(댄디 30대 안경·셔츠), marco_style(지중해 수염·컬), tomas_fit(든든한 40대), kenji_sage(품격 시니어 신사)',
+    '   - 3D 얼굴 베이스(base 19종): 여성 mei(27·동아시아), clara(26·서양), freya(28·북유럽), ingrid(31·북유럽), anjali(34·남아시아), helen(42), rosa(53), ellen(66), ruth(72) / 남성 isaac(29), nico(30), joel(36), marco(43), tomas(46), paul(57), samuel(64), frank(68), walter(71), kenji(73·동아시아)',
+    '   - 얼굴·체형 프리셋: face_vibe(soft_cute, youthful_fresh, chic_sharp, warm_natural, doll_glam, cool_neutral, mature_elegant, masculine_sharp) / body_vibe(slim, athletic, curvy, tall_model, petite, broad_strong)',
+    '   - 랜덤 생성: gender("female"/"male"), age_group("young"/"adult"/"senior"), random(true), name("자유 이름"), save_as("저장 이름") (현재 얼굴을 유지하며 일부만 바꿀 때는 preset/base/random 없이 바꿀 항목만 넣으면 됨!)',
     '6) 세부 조형(shape 또는 body 객체, 또는 평면 키로 바로 지정 가능):',
     '   - 체형 12종(-1~1): height(키), weight(체중), muscle(근육), figure(체형곡선), bust(가슴), shoulders(어깨), chest(가슴통), waist(허리), hips(골반), neckSize(목굵기), arms(팔), legs(다리)',
     '   - 얼굴윤곽 13종(-1~1): faceWidth, faceLength, cheeks, cheekbones, jawWidth, chinWidth, chinHeight, chinForward, foreheadHeight, foreheadSlope, masculine, earSize, earAngle',
@@ -37,13 +43,20 @@
   ].join('\n');
 
   const SAMPLE_JSON = '{"expression":"happy","actions":["handWave"]}';
-  const PROMPT_MARKER = '지금부터 너는 내 화면의 Momo 3D 아바타와 실시간으로 연결되어 있어';
+  const PROMPT_MARKERS = [
+    '지금부터 너는 내 화면의 Momo 3D 아바타와 실시간으로 연결되어 있어',
+    'From now on you are connected live to my Momo 3D Avatar',
+    '今からあなたは私の画面の Momo 3Dアバターとリアルタイム接続されています',
+    '从现在开始，你已与我屏幕上的 Momo 3D 虚拟形象实时连接',
+    'Desde ahora estás conectado en vivo a mi avatar 3D Momo'
+  ];
+  const isPromptInstructionText = (s) => PROMPT_MARKERS.some((m) => s.includes(m));
   const MOMO_TAG_PATTERN = '(?:\\[|【)\\s*MOMO\\s*(?:\\]|】)\\s*((?:(?!(?:\\[|【)\\s*\\/?MOMO\\s*(?:\\]|】))[\\s\\S])*?)\\s*(?:\\[|【)\\s*\\/\\s*MOMO\\s*(?:\\]|】)';
   const MOMO_OPEN_ONLY_PATTERN = '(?:\\[|【)\\s*MOMO\\s*(?:\\]|】)\\s*(\\{[\\s\\S]*?\\})(?=\\s*(?:$|\\n))';
   const MOMO_KNOWN_KEYS = new Set([
     'expression', 'intensity', 'actions', 'action', 'frames', 'speed', 'stop', 'dance_music',
     'voice', 'voice_rate', 'voice_pitch', 'shot', 'scene', 'camera', 'gender', 'random', 'randomize',
-    'preset', 'base', 'face_vibe', 'hair', 'hair_color', 'hair_dye', 'hairDye', 'hair_dye_amount',
+    'preset', 'style_preset', 'character', 'base', 'face_vibe', 'faceVibe', 'body_vibe', 'bodyVibe', 'age_group', 'ageGroup', 'hair', 'hair_color', 'hair_dye', 'hairDye', 'hair_dye_amount',
     'beard', 'eyes', 'lip_color', 'lipColor', 'glasses', 'top', 'top_color', 'bottom', 'bottom_color',
     'shoes', 'shoe_color', 'shape', 'body', 'name', 'save_as', 'save_motion', 'capture', 'capture_reason'
   ]);
@@ -421,7 +434,7 @@
       for (let d = 0; d < 7 && cur && cur !== document.body && cur !== document.documentElement; d++) {
         if (cur.tagName === 'MODEL-RESPONSE' || cur.tagName === 'RESPONSE-CONTAINER') break;
         const t = cur.textContent || '';
-        if (t.length > 30000 || t.includes(PROMPT_MARKER)) break;
+        if (t.length > 30000 || isPromptInstructionText(t)) break;
         if (/(?:\[|【)\s*momo\s*(?:\]|】)/i.test(t) && /\{[\s\S]*\}/.test(t)) {
           matchEl = cur;
           const tag = cur.tagName;
@@ -438,7 +451,7 @@
           if (parent.querySelector('model-thoughts, [class*="thought"]')) break;
           const pt = parent.textContent || '';
           const pcls = String(parent.className || '');
-          if (pt.length > 30000 || pt.includes(PROMPT_MARKER) || LIST_WRAPPER_RE.test(pcls) || isUserBubble(parent)) break;
+          if (pt.length > 30000 || isPromptInstructionText(pt) || LIST_WRAPPER_RE.test(pcls) || isUserBubble(parent)) break;
           if (!isSmallInline && pt.length > t.length * 2.5 && t.length > 40) break;
         }
         cur = cur.parentElement;
@@ -458,7 +471,7 @@
         const cls = String(el.className || '');
         if (LIST_WRAPPER_RE.test(cls) && !/markdown|prose|segment-content|model-response-text/i.test(cls)) return false;
         const t = el.textContent || '';
-        if (!t.trim() || t.length > 40000 || t.includes(PROMPT_MARKER)) return false;
+        if (!t.trim() || t.length > 40000 || isPromptInstructionText(t)) return false;
         return true;
       });
     } catch {}
@@ -489,7 +502,7 @@
       if (isThinkingNode(box) || isUserBubble(box)) continue;
 
       const txt = extractVisibleText(box);
-      if (!txt || txt.length > 80000 || txt.includes(PROMPT_MARKER)) continue;
+      if (!txt || txt.length > 80000 || isPromptInstructionText(txt)) continue;
       if (sentFromMomo.has(txt.trim())) continue;
 
       const commands = extractCommands(txt);

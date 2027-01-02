@@ -51,27 +51,36 @@ export function analyzeSpeechFrame(timeData,freqData,sampleRate,prev=createLiveS
  return analyzeFeatures(rms,band(220,760),band(760,1450),band(1750,3400),band(3800,7600),prev,dt,gain);
 }
 
-// 10 distinct Korean neural voice presets + 8 Gemini-compatible character aliases
+// 10 natural multilingual neural voice presets + 8 Gemini-compatible character aliases
 export const WEB_TTS_PRESETS={
- F1:{label:'F1 · 차분하고 또렷한 여성 (순희)',gender:'female',supertonic:'F1',gemini:'Kore',pitch:1.00,rate:1.00},
- F2:{label:'F2 · 밝고 상큼한 하이톤 여성',gender:'female',supertonic:'F2',gemini:'Aoede',pitch:1.14,rate:1.03},
- F3:{label:'F3 · 생기 있고 경쾌한 여성 (Ava)',gender:'female',supertonic:'F3',gemini:'Zephyr',pitch:1.22,rate:1.04},
- F4:{label:'F4 · 부드럽고 포근한 여성 (Emma)',gender:'female',supertonic:'F4',gemini:'Leda',pitch:.94,rate:.97},
- F5:{label:'F5 · 성숙하고 지적인 저음 여성',gender:'female',supertonic:'F5',gemini:'Kore',pitch:.84,rate:.96},
- M1:{label:'M1 · 밝고 친근한 남성 (인준)',gender:'male',supertonic:'M1',gemini:'Puck',pitch:.96,rate:1.02},
- M2:{label:'M2 · 차분한 중저음 남성',gender:'male',supertonic:'M2',gemini:'Charon',pitch:.78,rate:.95},
- M3:{label:'M3 · 힘 있고 당당한 남성 (Brian)',gender:'male',supertonic:'M3',gemini:'Fenrir',pitch:.86,rate:1.00},
- M4:{label:'M4 · 안정적이고 따뜻한 남성',gender:'male',supertonic:'M4',gemini:'Orus',pitch:.90,rate:.98},
- M5:{label:'M5 · 젊은 캐주얼 남성 (Brian 하이)',gender:'male',supertonic:'M5',gemini:'Puck',pitch:1.06,rate:1.04},
- Aoede:{label:'Aoede · 따뜻하고 밝은 여성 (F2)',gender:'female',supertonic:'F2',gemini:'Aoede',pitch:1.02,rate:1.02},
- Kore:{label:'Kore · 차분하고 또렷한 여성 (F1)',gender:'female',supertonic:'F1',gemini:'Kore',pitch:1.00,rate:1.00},
- Leda:{label:'Leda · 부드럽고 나긋한 여성 (F4)',gender:'female',supertonic:'F4',gemini:'Leda',pitch:1.00,rate:.96},
- Zephyr:{label:'Zephyr · 발랄하고 경쾌한 여성 (F3)',gender:'female',supertonic:'F3',gemini:'Zephyr',pitch:1.04,rate:1.05},
- Puck:{label:'Puck · 밝고 친근한 남성 (M1)',gender:'male',supertonic:'M1',gemini:'Puck',pitch:.92,rate:1.02},
- Charon:{label:'Charon · 차분한 저음 남성 (M2)',gender:'male',supertonic:'M2',gemini:'Charon',pitch:.84,rate:.95},
- Fenrir:{label:'Fenrir · 힘 있고 당당한 남성 (M3)',gender:'male',supertonic:'M3',gemini:'Fenrir',pitch:.88,rate:1.00},
- Orus:{label:'Orus · 안정적인 남성 (M4)',gender:'male',supertonic:'M4',gemini:'Orus',pitch:.90,rate:.98}
+ F1:{label:'F1 · 자연스럽고 또렷한 여성 (기본 · SunHi)',gender:'female',supertonic:'F1',gemini:'Kore',pitch:1.00,rate:1.00},
+ F2:{label:'F2 · 따뜻하고 밝은 다국어 여성 (Ava)',gender:'female',supertonic:'F2',gemini:'Aoede',pitch:1.02,rate:1.01},
+ F3:{label:'F3 · 생기 있고 경쾌한 여성',gender:'female',supertonic:'F3',gemini:'Zephyr',pitch:1.06,rate:1.03},
+ F4:{label:'F4 · 부드럽고 포근한 다국어 여성 (Emma)',gender:'female',supertonic:'F4',gemini:'Leda',pitch:.98,rate:.98},
+ F5:{label:'F5 · 성숙하고 차분한 여성',gender:'female',supertonic:'F5',gemini:'Kore',pitch:.94,rate:.97},
+ M1:{label:'M1 · 자연스럽고 친근한 남성 (InJoon)',gender:'male',supertonic:'M1',gemini:'Puck',pitch:1.00,rate:1.00},
+ M2:{label:'M2 · 차분한 중저음 다국어 남성 (Hyunsu)',gender:'male',supertonic:'M2',gemini:'Charon',pitch:.94,rate:.97},
+ M3:{label:'M3 · 힘 있고 따뜻한 다국어 남성 (Andrew)',gender:'male',supertonic:'M3',gemini:'Fenrir',pitch:.98,rate:1.00},
+ M4:{label:'M4 · 안정적이고 부드러운 남성 (Brian)',gender:'male',supertonic:'M4',gemini:'Orus',pitch:.96,rate:.98},
+ M5:{label:'M5 · 젊은 캐주얼 남성',gender:'male',supertonic:'M5',gemini:'Puck',pitch:1.04,rate:1.02},
+ Aoede:{label:'Aoede · 따뜻하고 밝은 여성 (F2)',gender:'female',supertonic:'F2',gemini:'Aoede',pitch:1.02,rate:1.01},
+ Kore:{label:'Kore · 자연스럽고 또렷한 여성 (F1)',gender:'female',supertonic:'F1',gemini:'Kore',pitch:1.00,rate:1.00},
+ Leda:{label:'Leda · 부드럽고 포근한 여성 (F4)',gender:'female',supertonic:'F4',gemini:'Leda',pitch:.98,rate:.98},
+ Zephyr:{label:'Zephyr · 발랄하고 경쾌한 여성 (F3)',gender:'female',supertonic:'F3',gemini:'Zephyr',pitch:1.06,rate:1.03},
+ Puck:{label:'Puck · 친근한 남성 (M1)',gender:'male',supertonic:'M1',gemini:'Puck',pitch:1.00,rate:1.00},
+ Charon:{label:'Charon · 차분한 저음 남성 (M2)',gender:'male',supertonic:'M2',gemini:'Charon',pitch:.94,rate:.97},
+ Fenrir:{label:'Fenrir · 힘 있는 남성 (M3)',gender:'male',supertonic:'M3',gemini:'Fenrir',pitch:.98,rate:1.00},
+ Orus:{label:'Orus · 안정적인 남성 (M4)',gender:'male',supertonic:'M4',gemini:'Orus',pitch:.96,rate:.98}
 };
+
+function detectSpeechLang(text){
+ const s=String(text||'');
+ if(/[가-힣]/.test(s))return 'ko-KR';
+ if(/[\u3040-\u30ff]/.test(s))return 'ja-JP';
+ if(/[\u4e00-\u9fff]/.test(s))return 'zh-CN';
+ if(/[áéíóúñ¿¡]/i.test(s))return 'es-ES';
+ return 'en-US';
+}
 
 export function cleanForSpeech(text){
  return String(text||'')
@@ -138,7 +147,7 @@ export class WebVoice {
   this.queue=[];
   this.lastSpokenText='';
   this.lastEndedAt=0;
-  this.preset='F2';
+  this.preset='F1';
   this.systemVoice='';
   this.rateScale=1;
   this.pitchOffset=0;
@@ -178,22 +187,23 @@ export class WebVoice {
  getKoreanVoices(){
   return (this.synth?.getVoices()||[]).filter(v=>v.lang.replace('_','-').toLowerCase().startsWith('ko'));
  }
- _pickBrowserVoice(preset){
-  const voices=this.getKoreanVoices();
-  if(!voices.length)return null;
+ _pickBrowserVoice(preset,lang='ko-KR'){
+  const all=this.synth?.getVoices()||[];
+  const prefix=lang.split('-')[0].toLowerCase();
+  const voices=all.filter(v=>v.lang.replace('_','-').toLowerCase().startsWith(prefix));
+  const pool=voices.length?voices:all;
+  if(!pool.length)return null;
   if(this.systemVoice){
-   const exact=voices.find(v=>v.name===this.systemVoice)||voices.find(v=>v.name.toLowerCase().includes(this.systemVoice.toLowerCase()));
+   const exact=all.find(v=>v.name===this.systemVoice)||all.find(v=>v.name.toLowerCase().includes(this.systemVoice.toLowerCase()));
    if(exact)return exact;
   }
   if(preset.gender==='male'){
-   return voices.find(v=>/injoon|hyunsu|bongjin|gookmin|male|남성/i.test(v.name))
-    ||voices.find(v=>/google|natural|online|sunhi|yuna/i.test(v.name))
-    ||voices[0];
+   return pool.find(v=>/injoon|hyunsu|andrew|brian|daniel|male|남성/i.test(v.name))
+    ||pool.find(v=>/google|natural|online/i.test(v.name))
+    ||pool[0];
   }
-  // Always prefer natural/Google human voice over robotic Windows SAPI5 Heami
-  return voices.find(v=>/sunhi|yujin|jimin|seohyeon|natural|online|google/i.test(v.name))
-   ||voices.find(v=>/yuna|heami/i.test(v.name))
-   ||voices[0];
+  return pool.find(v=>/sunhi|ava|emma|samantha|nanami|xiaoxiao|natural|online|google/i.test(v.name))
+   ||pool[0];
  }
  stop(){
   const wasActive=this.active;
@@ -330,9 +340,10 @@ export class WebVoice {
    this._pump(tag);
    return;
   }
-  const voice=this._pickBrowserVoice(preset);
+  const speechLang=detectSpeechLang(text);
+  const voice=this._pickBrowserVoice(preset,speechLang);
   const u=this.utterance=new SpeechSynthesisUtterance(text);
-  u.lang='ko-KR';
+  u.lang=speechLang;
   u.rate=Math.max(.65,Math.min(1.6,rate));
   u.pitch=Math.max(.65,Math.min(1.45,(preset.pitch||1)+this.pitchOffset));
   if(voice)u.voice=voice;
